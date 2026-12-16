@@ -406,7 +406,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- Audio: original orchestral-fantasy score + sound effects, synthesized with Web Audio ---------- */
 const AU=(()=>{
- let ac=null,mBus,sBus,noise,track=null,want=null,CURVE=null;
+ let ac=null,mBus,sBus,vBus,vRev,noise,track=null,want=null,CURVE=null;
  const load=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v==='1';}catch(e){return d;}};
  const save=(k,v)=>{try{localStorage.setItem(k,v?'1':'0');}catch(e){}};
  let musicOn=load('st-music',true),sfxOn=load('st-sfx',true);
@@ -427,6 +427,9 @@ const AU=(()=>{
   sBus=ac.createGain();sBus.gain.value=sfxOn?.75:0;sBus.connect(comp);
   const ms=ac.createGain();ms.gain.value=.3;mBus.connect(ms);ms.connect(rev);
   const ss=ac.createGain();ss.gain.value=.15;sBus.connect(ss);ss.connect(rev);
+  // voices: a dry bus (no reverb); only ultimate lines also send into the reverb
+  vBus=ac.createGain();vBus.gain.value=sfxOn?.75:0;vBus.connect(comp);
+  vRev=ac.createGain();vRev.gain.value=sfxOn?.2:0;vRev.connect(rev);
   noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const nd=noise.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
   CURVE=new Float32Array(1024);for(let i=0;i<1024;i++)CURVE[i]=Math.tanh((i/1023*2-1)*6);
   if(want)play(want,true);
@@ -716,6 +719,7 @@ const AU=(()=>{
   cutin(team){const t=now();nz(t,.35,'bandpass',400,.3,sBus,4000,2);(team==='hero'?[72,76,79]:[69,72,75]).forEach(m=>stab(t+.1,m,.5));},
   blip(){fm(now(),1700+Math.random()*200,2,.5,.03,.03);},
   whoosh(){nz(now(),.2,'bandpass',300,.3,sBus,1800,2);},
+  gust(){const t=now();nz(t,.55,'bandpass',260,.38,sBus,2600,1.4);nz(t+.08,.7,'bandpass',2200,.16,sBus,420,3);},
   smash(){const t=now();sweep(t,'sine',95,30,.45,.85);nz(t,.45,'lowpass',900,.5,sBus,90);crunch(t,.12,.3);},
   // Drive: a soft tick per point, a bright rising chime when a segment fills, and a power-up when all three are full
   driveTick(p){const t=now();fm(t,mf(79+p*2),2,.6,.12,.06);fm(t+.04,mf(86+p*2),2,.4,.1,.03);},
@@ -727,6 +731,14 @@ const AU=(()=>{
    sweep(t+.72,'sine',90,38,.9,.55);nz(t+.72,1.2,'highpass',5000,.12,sBus);},
   ult(){const t=now();nz(t,.6,'bandpass',300,.35,sBus,5000,1.5);[60,64,67,72,76].forEach(m=>stab(t+.1,m,1.2));for(let i=0;i<12;i++)fm(t+.1+i*.04,mf(84+i*2),2,.8,.3,.04);sweep(t+.1,'sine',80,40,1,.5);},
   roar(){const t=now();sweep(t,'sawtooth',110,60,.7,.25);sweep(t,'sawtooth',113,58,.7,.2);nz(t,.6,'lowpass',500,.3,sBus);},
+  // Kurogane's dark skills: deep detuned drones, swelling low noise, minor-key FM tolls, crushing sub drops
+  oniBlood(){const t=now();sweep(t,'sine',70,140,.22,.35);sweep(t+.28,'sine',70,140,.22,.3);nz(t,.6,'lowpass',300,.2,sBus,90);},
+  darkCloak(){const t=now();swell(t,1.1,'lowpass',90,700,.55,1.5);sweep(t,'sawtooth',55,38,1.6,.22);sweep(t,'sawtooth',56.5,37,1.6,.18);
+   [146.8,174.6,207.7].forEach((f,i)=>fm(t+.2+i*.14,f,1.41,3,1.4,.05));
+   sweep(t+1.05,'sine',130,28,1.1,.85);crunch(t+1.05,.25,.4);nz(t+1.05,1.4,'lowpass',700,.5,sBus,60);nz(t+1.05,1,'bandpass',300,.25,sBus,2400,1.2);},
+  darkPulse(){const t=now();swell(t,.9,'bandpass',200,1800,.3,3);sweep(t,'sine',60,180,.9,.3);elecHum(t,.9,40,90,.07);},
+  darkForce(){const t=now();nz(t,.05,'highpass',2000,.9,sBus);sweep(t,'sine',160,26,1.1,1);crunch(t,.3,.6);sweep(t,'sawtooth',90,30,.8,.25);
+   nz(t,1.4,'lowpass',900,.65,sBus,50);nz(t+.02,.8,'bandpass',600,.35,sBus,3000,1.2);[110,130.8,155.6].forEach((f,i)=>fm(t+.04+i*.02,f,1.5,4,1.2,.06));},
   // "Epic electricity" lightning set (Kaito's Ultimate), all synthesized:
   //  charge  = a buzzing electric hum that rises in pitch, with crackling arcs, while the spear is raised
   //  zap     = a short, harsh electric arc: a distorted buzz that jitters in pitch, plus sharp crackles
@@ -877,7 +889,7 @@ const AU=(()=>{
     ((VOB[k]||(VOB[k]={}))[kind]||(VOB[k][kind]=[]))[i]={b,off,dur:Math.min(b.duration,z/r+.08)-off};}).catch(()=>{});}catch(e){}});}
  function playVO(v,pri){
   if(voSrc&&pri<voPri)return null;try{if(voSrc)voSrc.stop();}catch(e){}
-  const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=1;s.buffer=v.b;s.connect(g);g.connect(sBus);
+  const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=1;s.buffer=v.b;s.connect(g);g.connect(vBus);if(pri===3)g.connect(vRev);
   s.start(ac.currentTime+.01,v.off,v.dur);voSrc=s;voPri=pri;
   return new Promise(r=>{s.onended=()=>{if(voSrc===s){voSrc=null;voPri=0;}r();};setTimeout(r,v.dur*1000+400);});
  }
@@ -904,7 +916,7 @@ const AU=(()=>{
  function S(name,...a){if(!ac||!sfxOn||!SFX[name])return;try{SFX[name](...a);}catch(e){}}
  function setMusic(v){musicOn=v;save('st-music',v);if(mBus)mBus.gain.setTargetAtTime(v?.5*musicVol:0,ac.currentTime,.05);}
  function setMusicVol(v){musicVol=Math.min(1,Math.max(0,v));try{localStorage.setItem('st-mvol',String(musicVol));}catch(e){}if(mBus)mBus.gain.setTargetAtTime(musicOn?.5*musicVol:0,ac.currentTime,.05);}
- function setSfx(v){sfxOn=v;save('st-sfx',v);if(!v&&SS)try{SS.cancel();}catch(e){}if(sBus)sBus.gain.setTargetAtTime(v?.75:0,ac.currentTime,.05);}
+ function setSfx(v){sfxOn=v;save('st-sfx',v);if(!v&&SS)try{SS.cancel();}catch(e){}if(sBus)sBus.gain.setTargetAtTime(v?.75:0,ac.currentTime,.05);if(vBus){vBus.gain.setTargetAtTime(v?.75:0,ac.currentTime,.05);vRev.gain.setTargetAtTime(v?.2:0,ac.currentTime,.05);}}
  return {unlock,play,jingle,S,say,setMusic,setMusicVol,setSfx,get musicVol(){return musicVol;},get music(){return musicOn;},get sfx(){return sfxOn;}};
 })();
 
@@ -913,7 +925,7 @@ const HEROES=[
   look:{skin:'#ffe3d3',hair:'#f39bb7',hair2:'#d26f93',eye:'#c8466a',style:'pony',outfit:'samurai',armor:'#f7b8cc',hak:'#b98482',under:'#f3dcd6',sleeve:'#c98f95',obi:'#d33a44',ribbonTop:'#d33a44',expr:'smile',wpn:'sword',cloth2:'#d33a44'}},
  {id:'kaito',name:'Kaito',cls:'Lancer',x:3,y:7,hp:40,mp:8,atk:9,def:8,mag:0,res:2,mov:4,rng:[1,1],dmg:'phys',skills:['wall','lstrike'],
   look:{skin:'#f8d9c2',hair:'#1f2b4d',hair2:'#141c35',eye:'#34477a',style:'spiky',outfit:'knight',plate:'#3f66ad',steel:'#c3ccd9',scarf:'#3a6cc0',pants:'#2a2f45',glove:'#6b4630',belt:'#6b4a2e',expr:'smirk',wpn:'spear',cloth2:'#3a6cc0'}},
- {id:'ren',name:'Ren',cls:'Star mage',x:3,y:9,hp:22,mp:18,atk:3,def:2,mag:12,res:7,mov:4,rng:[1,2],dmg:'mag',skills:['star'],
+ {id:'ren',name:'Ren',cls:'Star mage',x:3,y:9,hp:22,mp:18,atk:3,def:2,mag:12,res:7,mov:4,rng:[1,2],dmg:'mag',skills:['star','barrier'],
   look:{skin:'#ffe6dc',hair:'#a07ad8',hair2:'#7450b0',eye:'#8c55cc',style:'wavy',outfit:'witch',cloak:'#2d2836',lining:'#6a40a8',trim:'#d1aa52',dress:'#5d3d9e',boot:'#6a4630',hatband:'#8a5ad0',hat:1,expr:'sleepy',wpn:'staff',cloth2:'#8a5ad0'}},
  {id:'yui',name:'Yui',cls:'Shrine archer',x:6,y:8,hp:24,mp:16,atk:8,def:3,mag:9,res:6,mov:5,rng:[2,2],dmg:'phys',skills:['heal','regen','parrow'],
   look:{skin:'#ffe6d8',hair:'#a06d47',hair2:'#76492b',eye:'#80502e',style:'medium',outfit:'miko',top:'#f8f6f4',hak:'#d6303a',sideRibbon:'#d6303a',expr:'shy',wpn:'longbow',cloth2:'#d6303a'}},
@@ -937,11 +949,11 @@ const LOOK={
 const FOE={
  oni:{vo:'oni',art:'oni',name:'Oni brute',cls:'Oni',hp:22,mp:0,atk:9,def:3,mag:0,res:1,mov:4,rng:[1,1],dmg:'phys',look:LOOK.oni,skills:[],brute:1,note:'Iron Hide: at 60% HP or less, +4 defence for two rounds (and still acts). Club Smash (every 3rd turn): a crushing blow for 1.6x damage that knocks the hero back a tile.'},
  fox:{vo:'fox',art:'fox',name:'Fox spirit',cls:'Kitsune',hp:16,mp:0,atk:2,def:1,mag:9,res:5,mov:4,rng:[1,2],dmg:'mag',look:LOOK.fox,skills:[]},
- tengu:{vo:'tengu',art:'tengu',name:'Tengu archer',cls:'Tengu',hp:18,mp:0,atk:8,def:2,mag:0,res:3,mov:5,rng:[2,2],dmg:'phys',look:LOOK.tengu,skills:[],fly:1,note:'Flies over anything, then shoots from 2 tiles away. Cannot reach anyone inside a building.'},
- karasu:{vo:'tengu',art:'tengu',name:'Karasu tengu',cls:'Crow warrior',hp:20,mp:0,atk:10,def:3,mag:0,res:3,mov:5,rng:[1,1],dmg:'phys',look:LOOK.karasu,skills:[],fly:1,note:'Flies over cliffs and walls, then strikes with a spear up close.'},
+ tengu:{vo:'tengu',art:'tengu',name:'Tengu archer',cls:'Tengu',hp:18,mp:0,atk:8,def:2,mag:0,res:3,mov:5,rng:[2,2],dmg:'phys',look:LOOK.tengu,skills:[],fly:1,windArrow:1,note:'Flies over anything, then shoots from 2 tiles away. Every other turn it looses a Wind Arrow (2-4 tiles, 1.5x damage, blows the target back 1 tile). Cannot reach anyone inside a building.'},
+ karasu:{vo:'tengu',art:'tengu',name:'Karasu tengu',cls:'Crow warrior',hp:20,mp:0,atk:10,def:3,mag:0,res:3,mov:5,rng:[1,1],dmg:'phys',look:LOOK.karasu,skills:[],fly:1,windSpear:1,note:'Flies over cliffs and walls, then strikes with a spear up close. Every other turn it hurls a Wind Spear at a foe 2-3 tiles away for 1.6x damage, and the wind carries the spear back.'},
  hayate:{id:'hayate',vo:'hayate',art:'hayate',name:'Hayate',cls:'Tengu Lord',hp:64,mp:0,atk:6,def:5,mag:13,res:6,mov:5,rng:[1,2],dmg:'mag',look:LOOK.hayate,skills:[],big:1.15,fly:1,lord:1,bcd:2,aggro:6,
   note:'Tengu Lord. Flies over cliffs. Gale (every 3rd turn) hits a line of heroes and blows them back 2 tiles; Blizzard once below half HP.'},
- boss:{id:'boss',name:'Kurogane',cls:'Oni general',hp:50,mp:0,atk:13,def:6,mag:0,res:3,mov:3,rng:[1,1],dmg:'phys',look:LOOK.boss,skills:[],big:1.2},
+ boss:{id:'boss',name:'Kurogane',cls:'Oni general',hp:50,mp:0,atk:13,def:6,mag:0,res:3,mov:3,rng:[1,1],dmg:'phys',look:LOOK.boss,skills:[],big:1.2,kuro:1,note:'Oni Blood (passive): heals 5% HP every turn and hits harder the more HP he has lost. Dark Cloak: +4 defence and +20% attack for 3 turns. Dark Force: a burst of dark energy that hits every foe around him.'},
  // Chapter 2: the Fox Court's spirits can mend each other, and their queen has her own skills
  // spirit foxes come in two versions: the healer (Fox-fire Mend) and the mage (Fire Orb, Fireball)
  fox2:{vo:'fox',art:'fox',name:'Fox healer',cls:'Kitsune healer',hp:16,mp:0,atk:2,def:1,mag:9,res:5,mov:4,rng:[1,2],dmg:'mag',look:LOOK.fox,skills:[],healer:'fox',healAmt:12,healSplash:6,healRng:3,healMin:4,healCd:1,
@@ -1009,7 +1021,7 @@ const SK={
    fx.push({k:'circle',x:t.ux,y:t.uy+T*.32,t:0,dur:.8,r:28,color:'#7dffb0'});fx.push({k:'burst',x:t.ux,y:t.uy-8,t:0,dur:.6,color:'#7dffb0'});popup(t,'+'+v,'#7dffb0');log(`${t.name} recovers ${v} HP.`,'hero');
    if(t.psn){t.psn=0;setTimeout(()=>popup(t,'Cured','#8dff6a'),220/SPD);log(`${t.name} is cured of poison.`,'hero');}refresh();await sleep(600);}},
  // Kaito: Lightning Strike. He points his spear at the sky and calls lightning down on a foe (voice: lightingstrike0)
- lstrike:{name:'Lightning Strike',mp:5,rng:[1,4],tgt:'foe',mult:1.8,type:'phys',voice:'lstrike',desc:'Points his spear at the sky and calls a lightning bolt down on a foe up to 4 tiles away for 1.8× damage; it arcs to every foe next to the target for 0.6×.',
+ lstrike:{name:'Lightning Strike',mp:5,rng:[1,4],tgt:'foe',mult:1.8,type:'phys',voice:'lstrike',desc:'Points his spear at the sky and calls a lightning bolt down on a foe up to 4 tiles away for 1.8× damage; it arcs to every foe next to the target for 0.6×. Super effective against flying foes: double damage.',
   async run(u,t){const dx=Math.sign(t.x-u.x),dy=Math.sign(t.y-u.y);if(dx){u.face=dx;}
    const BL='#8fd0ff',YL='#fff36a',tipX=()=>u.ux+u.ox+u.face*12,tipY=()=>u.uy+u.oy-(u.lift||0)-T*1.1,sky=t.uy-T*4.2;
    // 1. the sky darkens and a storm cloud gathers over the target
@@ -1039,14 +1051,25 @@ const SK={
    fx.push({k:'crater',x:t.ux,y:t.uy+T*.3,t:0,dur:2.4,r:26});fx.push({k:'burst',x:t.ux,y:t.uy-12,t:0,dur:.6,color:'#ffffff'});
    fx.push({k:'wave',x:t.ux,y:t.uy+T*.34,t:0,dur:.55,r:70,color:YL});fx.push({k:'wave',x:t.ux,y:t.uy+T*.34,t:-.12,dur:.7,r:100,color:BL});
    if(!RM){spark(t.ux,t.uy-10,36,YL,320,{dir:-Math.PI/2,spread:3});spark(t.ux,t.uy-10,20,'#bfe6ff',220);dust(t.ux,t.uy+T*.3,18);}
-   hurt(t,calc(u,t,1.8,'phys')+rnd(0,2),false,u,0,1);
+   hurt(t,Math.round((calc(u,t,1.8,'phys')+rnd(0,2))*zapMul(t)),false,u,0,1);
    // 5. the lightning arcs to every foe next to the target
    await sleep(RM?40:220);
    for(const f of alive('foe').filter(f=>f!==t&&dist(f,t)===1)){AU.S('zap');
     fx.push({k:'bolt',x0:t.ux,y0:t.uy-14,x1:f.ux,y1:f.uy-14,t:0,dur:.35,w:4,seg:8,j:10,color:BL});fx.push({k:'burst',x:f.ux,y:f.uy-12,t:0,dur:.4,color:YL});
-    if(!RM)spark(f.ux,f.uy-12,10,YL,160);hurt(f,calc(u,f,.6,'phys')+rnd(0,1),false,u,Math.sign(f.x-t.x),Math.sign(f.y-t.y));await sleep(RM?20:120);}
+    if(!RM)spark(f.ux,f.uy-12,10,YL,160);hurt(f,Math.round((calc(u,f,.6,'phys')+rnd(0,1))*zapMul(f)),false,u,Math.sign(f.x-t.x),Math.sign(f.y-t.y));await sleep(RM?20:120);}
    await sleep(RM?100:420);dimT=0;await tween(u,{wa:0,lift:0,sq:1,lean:0},260);refresh();await sleep(250);}},
- // Yui: Sakura Blessing (Health Regen) costs 1 Drive level (2 Drive points) instead of MP; her voice: skill0
+ // Ren: Barrier. A shimmering star shield on Ren and every ally within 2 tiles: 25% less damage for 3 turns (voice: skill0)
+ barrier:{name:'Barrier',mp:4,rng:[0,0],tgt:'self',desc:'Shields Ren and every ally within 2 tiles with a star barrier: they take 25% less damage for 3 turns.',
+  async run(u){const PU='#c9b6ff',LB='#9ad7ff';focus(u,null,1.25,2600);dimT=RM?.2:.35;
+   AU.S('charge');fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:1.6,r:T*2.2,color:PU});fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:-.2,dur:1.4,r:T*1.2,color:LB});
+   await tween(u,{lift:8,wa:-.5,sq:1.06},280);
+   if(!RM)for(let i=0;i<3;i++){spark(u.ux,u.uy-30,10,i%2?PU:LB,110,{g:-40});await sleep(110);}
+   AU.S('magic');AU.S('guard');fx.push({k:'wave',x:u.ux,y:u.uy+T*.32,t:0,dur:.7,r:T*2.4,color:PU});
+   const al=alive('hero').filter(h=>dist(h,u)<=2).sort((a,b)=>dist(a,u)-dist(b,u));
+   for(const h of al){h.barrier=3;fx.push({k:'circle',x:h.ux,y:h.uy+T*.32,t:0,dur:.9,r:26,color:LB});fx.push({k:'burst',x:h.ux,y:h.uy-18,t:0,dur:.5,color:PU});
+    if(!RM)spark(h.ux,h.uy-20,10,PU,120,{g:-50});popup(h,'Barrier','#c9b6ff');AU.S('guard');await sleep(RM?20:130);}
+   log(`${u.name} raises a Barrier over ${al.map(h=>h.name).join(', ')}: 25% less damage for 3 turns.`,'hero');
+   await sleep(RM?60:350);dimT=0;await tween(u,{lift:0,wa:0,sq:1},220);refresh();await sleep(250);}}, // Yui: Sakura Blessing (Health Regen) costs 1 Drive level (2 Drive points) instead of MP; her voice: skill0
  regen:{name:'Sakura Blessing',mp:0,drive:2,rng:[0,3],tgt:'ally',desc:'Costs 1 Drive level. Blesses an ally with Health Regen: they recover 8 HP at the start of each of your next 3 turns.',
   async run(u,t){focus(u,t,1.15,1800);fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:.9,r:30,color:'#ffb3cf'});await tween(u,{lift:5,wa:-.6},220);
    if(t!==u)fx.push({k:'orb',x0:u.ux+u.face*10,y0:u.uy-30,x1:t.ux,y1:t.uy-20,arc:26,t:0,dur:.38,color:'#ffb3cf'}),await sleep(RM?0:360);
@@ -1095,7 +1118,7 @@ const ULT={
     shake=fin?14:8;if(fin)scrFlash=RM?0:.35;
     await sleep(fin?260:170);u.dash=false;if(!fin)await tween(u,{ox:dx*4,oy:dy*4,lean:0,wa:0,sq:1},110);}
    u.dash=false;await tween(u,{ox:0,oy:0,lift:0,lean:0,wa:0,sq:1},240);await sleep(400);}},
- kaito:{name:'Heavenly Dragon Lance',rng:[1,3],tgt:'line',mult:2.2,type:'phys',desc:'Pierce every foe in a straight line up to 3 tiles for 2.2× damage.',
+ kaito:{name:'Lightning Spear',rng:[1,3],tgt:'line',mult:2.2,type:'phys',desc:'Pierce every foe in a straight line up to 3 tiles for 2.2× damage. Super effective against flying foes: double damage.',
   async run(u,t){const dx=Math.sign(t.x-u.x),dy=Math.sign(t.y-u.y);if(dx)u.face=dx;
    // lightning version: Kaito raises the spear, sparks crackle down onto it, a great bolt strikes it from above,
    // then he charges along the line trailing lightning and a bolt drops onto every tile he pierces
@@ -1115,7 +1138,7 @@ const ULT={
    for(let k=1;k<=3;k++){const x=u.x+dx*k,y=u.y+dy*k;if(!inb(x,y))break;const cx=x*T+T/2,cy=y*T+T/2;
     fx.push({k:'bolt',x0:cx+(Math.random()-.5)*T,y0:cy-T*5,x1:cx,y1:cy-6,t:0,dur:.35,w:6,seg:10,fork:1,color:BL});AU.S('zap');
     fx.push({k:'wave',x:cx,y:y*T+T*.84,t:0,dur:.4,r:34,color:YL});if(!RM)spark(cx,cy,8,YL,180);
-    const f=unitAt(x,y);if(f&&f.team==='foe')hurt(f,calc(u,f,2.2,'phys')+rnd(0,2),false,u,dx,dy);await sleep(90);}
+    const f=unitAt(x,y);if(f&&f.team==='foe')hurt(f,Math.round((calc(u,f,2.2,'phys')+rnd(0,2))*zapMul(f)),false,u,dx,dy);await sleep(90);}
    shake=13;scrFlash=RM?0:.3;await sleep(160);await tween(u,{ox:0,oy:0,lean:0,wa:0,sq:1},200);await sleep(400);}},
  ren:{name:'Meteor Impact',rng:[1,4],tgt:'foe',area:2,mult:1.5,type:'mag',desc:'Five meteors rain one by one on random foes within 2 tiles of the target for small damage, then a giant meteor crashes down and hits every foe in the area for 1.5× magic.',
   // 1. Ren raises her staff, the sky darkens and a golden sigil opens over the target area
@@ -1709,7 +1732,7 @@ function drawArt(c,u,s,t,a){
  const sq=(u.sq||1)*(u.br||1);if(sq!==1)c.scale(1+(1-sq)*.6,sq);if(u.lean)c.rotate(u.lean);
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
  c.drawImage(a.img,(a.x0-a.cx)*k,(a.y0-a.foot)*k,a.w*k,a.h*k);
- c.translate((a.hand[0]-a.cx)*k-9,(a.hand[1]-a.foot)*k+15);weapon(c,u.look,t,u.wa||0);
+ c.translate((a.hand[0]-a.cx)*k-9,(a.hand[1]-a.foot)*k+15);if(!u.noWpn)weapon(c,u.look,t,u.wa||0);
  c.restore();
 }
 const SPR={w:96,h:120,ox:48,oy:96};
@@ -1936,6 +1959,7 @@ async function guestAct(g){
  focus(g,null,1.12,700);const fs=alive('foe');if(!fs.length)return;
  // Kurogane's Earthshaker: once, when he drops below half HP with foes close by
  if(g.id==='boss'&&!g.ulted&&g.hp<=g.mhp/2&&fs.some(f=>dist(f,g)<=2)){g.ulted=1;await earthshaker(g);return;}
+ if(g.kuro&&await kuroAct(g))return;
  // until a hero comes within 7 tiles, the guests hold the fort hall (safe from flyers): they only use tiles inside it
  const hold=MAP[g.y][g.x]==='i'&&!alive('hero').some(h=>!h.guest&&dist(h,g)<=7),ok=n=>free(n.x,n.y,g)&&(!hold||MAP[n.y][n.x]==='i');
  const M=reach(g);let best=null;
@@ -2047,9 +2071,11 @@ function impact(d,crit,type,dx,dy){const x=d.ux,y=d.uy-14,mag=type==='mag';
  if(!RM)spark(x,y,crit?26:12,crit?'#ffd166':mag?'#c9b6ff':'#fff3c4',crit?260:180,dx||dy?{dir:Math.atan2(dy,dx),spread:1.6}:{});
  if(crit){scrFlash=RM?0:.35;shake=10;}else shake=Math.max(shake,4);}
 
-function calc(a,d,mult=1,type=a.dmg){const td=ter(d.x,d.y).d;let v=type==='mag'?a.mag*mult-(d.res+td):a.atk*mult-(d.def+d.buff+td);if(a.team==='foe')v*=DIFFS[DIFF].dmg;return Math.max(1,Math.round(v));}
+function calc(a,d,mult=1,type=a.dmg){const td=ter(d.x,d.y).d;if(a.kuro)mult*=(1+.4*(1-a.hp/a.mhp))*(a.cloak>0?1.2:1); // Kurogane: Oni Blood rage, Dark Cloak
+ let v=type==='mag'?a.mag*mult-(d.res+td):a.atk*mult-(d.def+d.buff+(d.cloak>0?4:0)+td);if(a.team==='foe')v*=DIFFS[DIFF].dmg;return Math.max(1,Math.round(v));}
 function popup(u,text,color,big,label){pops.push({x:u.ux+(Math.random()-.5)*10,y:u.uy-38,text:String(text),color,big,label,t:0});}
 function hurt(d,v,crit,a,dx=0,dy=0){
+ if(d.barrier>0&&v>0){v=Math.max(1,Math.round(v*.75));fx.push({k:'burst',x:d.ux,y:d.uy-18,t:0,dur:.35,color:'#c9b6ff'});} // Ren's Barrier
  d.hp=Math.max(d.noDie?1:0,d.hp-v);d.flash=.3; // noDie: the Star Thief escapes instead of falling
  if(a.team==='hero')gainDrive(a);else if(d.team==='hero')gainDrive(d);
  AU.S(crit?'crit':'hit');if(d.hp===0)AU.S('ko');
@@ -2193,6 +2219,8 @@ async function startPlayer(){
    if(v>0){u.hp+=v;popup(u,'+'+v,'#b8ff9a',false,'Regen');log(`${u.name} regenerates ${v} HP.`,'hero');}
    if(!RM)spark(u.ux,u.uy-20,8,'#b8ff9a',60,{g:-60});if(!u.regen)log(`${u.name}'s regeneration fades.`,'hero');}
   refresh();await sleep(600);}
+ // Barrier: counts down at the start of each player turn
+ for(const u of alive('hero').filter(u=>u.barrier>0)){u.barrier--;if(!u.barrier)log(`${u.name}'s Barrier fades.`,'hero');}
  // Sleeping Star: a sleeping hero misses this turn
  const zs=alive('hero').filter(u=>u.slp);
  if(zs.length&&g===gen){for(const u of zs){u.slp=0;u.zz=1;u.done=true;popup(u,'Asleep… Zzz','#c9b6ff');log(`${u.name} is asleep and misses this turn.`,'hero');}refresh();await sleep(600);}
@@ -2253,6 +2281,131 @@ async function clubSmash(e,h){
   if(inb(nx,ny)&&ter(nx,ny).c<99&&!unitAt(nx,ny)){h.x=nx;h.y=ny;log(`${h.name} is knocked back!`,'foe');if(!RM)dust(h.ux,h.uy+T*.3,6);await tween(h,{ux:nx*T+T/2,uy:ny*T+T/2},160);}}
  await tween(e,{wa:0,sq:1,lean:0,ox:0,oy:0},200);refresh();await sleep(RM?100:350);
 }
+// Kaito's lightning is super effective against flyers: double damage and a callout
+function zapMul(f){if(!f.fly)return 1;const st=pops.filter(p=>p.sm).length;pops.push({x:f.ux,y:f.uy-66-st*17,text:'SUPER EFFECTIVE!',color:'#fff36a',sm:1,t:0});fx.push({k:'bolt',x0:f.ux,y0:f.uy-T*3,x1:f.ux,y1:f.uy-10,t:0,dur:.35,w:7,seg:9,fork:1,color:'#fff36a'});fx.push({k:'burst',x:f.ux,y:f.uy-14,t:0,dur:.45,color:'#fff36a'});AU.S('zap');log(`Super effective against ${f.name}!`,'hero');if(!RM)spark(f.ux,f.uy-16,14,'#fff36a',200);return 2;}
+// Tengu: Wind Arrow (archer) and Wind Spear (spearman), each every other turn
+async function windAct(e,hs){
+ if(e.wcd>0){e.wcd--;if(e.wcd>0)return false;}
+ const arrow=!!e.windArrow,R=arrow?[2,4]:[2,3],mult=arrow?1.5:1.6;
+ const M=reach(e);let best=null;
+ for(const n of M.values()){if(!free(n.x,n.y,e))continue;
+  const hi=Math.max(R[0],R[1]+(rngAt(e,n.x,n.y)[1]-e.rng[1]));
+  for(const h of hs){const d=Math.abs(h.x-n.x)+Math.abs(h.y-n.y);if(d<R[0]||d>hi)continue;
+   const dm=calc(e,h,mult);const s=dm*3+(dm>=h.hp?100:0)+(h.taunt?500:0)+d*.5-n.c*.2;if(!best||s>best.s)best={s,n,h};}}
+ if(!best)return false;
+ await walk(e,best.n.x,best.n.y,M);await sleep(120);
+ if(arrow)await windArrow(e,best.h);else await windSpear(e,best.h);e.wcd=2;return true;
+}
+function windSwirl(x,y,n){if(RM)return;for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,r=6+Math.random()*16;
+ parts.push({k:'spark',x:x+Math.cos(a)*r,y:y+Math.sin(a)*r*.5,vx:-Math.sin(a)*90,vy:Math.cos(a)*45-20,g:0,life:0,max:.35+Math.random()*.3,size:2,col:Math.random()<.5?'#c8ffe6':'#7fe0b4'});}}
+async function windArrow(e,h){
+ const dx=Math.sign(h.x-e.x),dy=Math.sign(h.y-e.y);if(dx){e.face=dx;h.face=-dx;}focus(e,h,1.2,1900);
+ log(`${e.name} looses a Wind Arrow!`,'foe');popup(e,'Wind Arrow','#9ff0c8');AU.S('cutin','foe');shout(e,'atk');
+ // wind gathers around the drawn bow
+ AU.S('gust');fx.push({k:'circle',x:e.ux,y:e.uy+T*.32,t:0,dur:.9,r:28,color:'#7fe0b4'});
+ await tween(e,{lean:-.14,sq:.95,wa:-.2},240);
+ for(let i=0;i<3;i++){windSwirl(e.ux+e.face*12,e.uy-30,8);await sleep(RM?0:90);}
+ // release: a green-white arrow wrapped in a spiral of wind
+ AU.S('shot');AU.S('whoosh');tween(e,{lean:.08,sq:1.04,wa:0},120);
+ const x0=e.ux+e.face*12,y0=e.uy-30,x1=h.ux,y1=h.uy-16,fl=RM?.2:.36;
+ fx.push({k:'arrow',wind:1,x0,y0,x1,y1,arc:8,t:0,dur:fl});
+ fx.push({k:'streak',x0,y0,x1,y1,t:-fl*.4,dur:.45,w:8,color:'#b8ffd9'});
+ await sleep(fl*1000);
+ // impact: a burst of wind blows the target back
+ AU.S('gust');AU.S('hit');shake=Math.max(shake,7);
+ fx.push({k:'wave',x:h.ux,y:h.uy+T*.32,t:0,dur:.55,r:T*1.2,color:'#9ff0c8'});fx.push({k:'burst',x:h.ux,y:h.uy-12,t:0,dur:.5,color:'#d6ffee'});
+ windSwirl(h.ux,h.uy-14,24);if(!RM)spark(h.ux,h.uy-14,14,'#c8ffe6',200,{dir:Math.atan2(dy,dx||0.0001),spread:1});
+ hurt(h,calc(e,h,1.5)+rnd(0,1),false,e,dx,dy);
+ if(h.hp>0){const nx=h.x+dx,ny=h.y+dy;
+  if(inb(nx,ny)&&ter(nx,ny).c<99&&!unitAt(nx,ny)){h.x=nx;h.y=ny;log(`${h.name} is blown back by the wind!`,'foe');if(!RM)dust(h.ux,h.uy+T*.3,6);await tween(h,{ux:nx*T+T/2,uy:ny*T+T/2},170);}}
+ await tween(e,{lean:0,sq:1,wa:0},180);refresh();await sleep(RM?100:380);
+}
+async function windSpear(e,h){
+ const dx=Math.sign(h.x-e.x),dy=Math.sign(h.y-e.y);if(dx){e.face=dx;h.face=-dx;}focus(e,h,1.2,2200);
+ log(`${e.name} hurls a Wind Spear!`,'foe');popup(e,'Wind Spear','#9ff0c8');AU.S('cutin','foe');shout(e,'atk');
+ // he rises on his wings and winds back, wind spinning around the spear
+ AU.S('gust');fx.push({k:'circle',x:e.ux,y:e.uy+T*.32,t:0,dur:1,r:30,color:'#7fe0b4'});
+ await tween(e,{lift:12,lean:-.22,wa:-1.2,sq:1.06},300);
+ for(let i=0;i<3;i++){windSwirl(e.ux-e.face*6,e.uy-40,9);await sleep(RM?0:90);}
+ // the throw: the spear flies straight at the target on a howling gust
+ AU.S('whoosh');AU.S('gust');tween(e,{lean:.2,wa:1,sq:.94},110);
+ const x0=e.ux+e.face*10,y0=e.uy-38,x1=h.ux,y1=h.uy-16,fl=RM?.2:.34;
+ e.noWpn=1;fx.push({k:'tspear',look:e.look,x0,y0,x1,y1,t:0,dur:fl});
+ fx.push({k:'streak',x0,y0,x1,y1,t:-fl*.4,dur:.5,w:11,color:'#b8ffd9'});
+ await sleep(fl*1000);
+ AU.S('slash');AU.S('hit');shake=Math.max(shake,9);scrFlash=RM?0:.12;
+ fx.push({k:'wave',x:h.ux,y:h.uy+T*.32,t:0,dur:.55,r:T*1.1,color:'#9ff0c8'});fx.push({k:'burst',x:h.ux,y:h.uy-12,t:0,dur:.5,color:'#ffffff'});
+ windSwirl(h.ux,h.uy-14,20);if(!RM)spark(h.ux,h.uy-14,16,'#e8eef7',220);
+ hurt(h,calc(e,h,1.6)+rnd(0,1),false,e,dx,dy);
+ await sleep(RM?40:220);
+ // the wind carries the spear back to his hand
+ AU.S('whoosh');fx.push({k:'tspear',look:e.look,x0:x1,y0:y1,x1:e.ux+e.face*10,y1:e.uy-24,t:0,dur:RM?.15:.3,back:1});
+ await sleep(RM?150:300);e.noWpn=0;windSwirl(e.ux,e.uy-26,8);
+ await tween(e,{lift:0,lean:0,wa:0,sq:1},200);refresh();await sleep(RM?100:350);
+}// Kurogane: Oni Blood (passive), Dark Cloak and Dark Force. Works on either side (Ch1 boss, Ch4 guest ally).
+const kOpp=u=>u.team==='foe'?alive('hero').filter(h=>!sheltered(u,h)):alive('foe');
+const near8=(a,x,y)=>Math.max(Math.abs(a.x-x),Math.abs(a.y-y))<=1;
+async function kuroAct(u){ // true when the turn is used up
+ if(u.kcd>0)u.kcd--;if(u.fcd>0)u.fcd--;
+ if(u.cloak>0){u.cloak--;if(!u.cloak){log(`${u.name}'s Dark Cloak fades.`,u.team);refresh();}}
+ await oniBlood(u);
+ const op=kOpp(u);if(!op.length)return false;
+ const near=Math.min(...op.map(o=>dist(o,u)));
+ // Dark Cloak: a free action, then he still fights
+ if(!u.kcd&&!(u.cloak>0)&&near<=u.mov+2)await darkCloak(u);
+ // Dark Force: steps in among his foes and bursts
+ if(!u.fcd){const M=reach(u);let best=null;
+  for(const n of M.values()){const here=n.x===u.x&&n.y===u.y;if(!here&&(u.guest||!free(n.x,n.y,u)))continue;
+   const hit=op.filter(o=>near8(o,n.x,n.y));if(!hit.length)continue;
+   const s=hit.length*100+hit.reduce((t,o)=>t+calc(u,o,.9),0)-n.c;if(!best||s>best.s)best={s,n,hit};}
+  if(best&&(best.hit.length>=2||u.hp<=u.mhp*.5)){if(best.n.x!==u.x||best.n.y!==u.y)await walk(u,best.n.x,best.n.y,M);await sleep(120);await darkForce(u);return true;}}
+ return false;
+}
+// Oni Blood: 5% of his max HP back at the start of each of his turns
+async function oniBlood(u){const v=Math.min(u.mhp-u.hp,Math.ceil(u.mhp*.05));if(v<=0)return;
+ focus(u,null,1.15,900);u.hp+=v;AU.S('oniBlood');
+ fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:.8,r:28,color:'#ff3a55'});fx.push({k:'burst',x:u.ux,y:u.uy-16,t:0,dur:.5,color:'#ff5a6e'});
+ if(!RM)for(let i=0;i<10;i++)parts.push({k:'soul',x:u.ux+(Math.random()-.5)*34,y:u.uy-Math.random()*24,vx:0,vy:-30-Math.random()*30,g:0,life:0,max:.8+Math.random()*.4,size:2.5,col:'#ff4a62'});
+ popup(u,'+'+v,'#ff8a9a',false,'Oni Blood');log(`${u.name}'s Oni Blood restores ${v} HP.`,u.team);refresh();await sleep(RM?120:520);}
+// darkness pulled in toward a point (particles fly inward)
+function darkInhale(x,y,n,r,col){if(RM)return;for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,d=r*(.7+Math.random()*.5),life=.45+Math.random()*.25;
+ parts.push({k:'soul',x:x+Math.cos(a)*d,y:y+Math.sin(a)*d*.6,vx:-Math.cos(a)*d/life,vy:-Math.sin(a)*d*.6/life,g:0,life:0,max:life,size:3,col:col||(Math.random()<.5?'#9a5cff':'#6a2acf')});}}
+function darkBlast(x,y,n,spd,col){if(RM)return;for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=spd*(.4+Math.random()*.6);
+ parts.push({k:'soul',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6-20,g:0,life:0,max:.6+Math.random()*.5,size:3,col:col||(Math.random()<.5?'#9a5cff':'#c9a0ff')});}}
+async function darkCloak(u){const V='#9a5cff',D='#4a1a8a';
+ focus(u,null,1.4,3400);log(`${u.name} wraps himself in a Dark Cloak!`,u.team);popup(u,'Dark Cloak','#e0c8ff',true);
+ AU.S('cutin',u.team);dimT=RM?.3:.7;AU.S('darkCloak');shout(u,'wake');
+ // he hunches as the shadows of the field are dragged into him
+ await tween(u,{sq:.84,lean:.12,wa:.4},300);
+ for(let i=0;i<4;i++){darkInhale(u.ux,u.uy-24,14,T*2.2);fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:.6,r:44-i*8,color:i%2?V:D});shake=Math.max(shake,2+i);await sleep(RM?20:210);}
+ // then the darkness erupts: a black-violet pillar, a shockwave, and the cloak ignites around him
+ AU.S('roar');fx.push({k:'streak',x0:u.ux,y0:u.uy-T*5,x1:u.ux,y1:u.uy+4,t:0,dur:.6,w:44,color:'#7a3cff'});
+ fx.push({k:'streak',x0:u.ux,y0:u.uy-T*5,x1:u.ux,y1:u.uy+4,t:.05,dur:.5,w:18,color:'#e0c8ff'});
+ fx.push({k:'wave',x:u.ux,y:u.uy+T*.34,t:0,dur:.7,r:T*1.8,color:V});fx.push({k:'wave',x:u.ux,y:u.uy+T*.34,t:-.12,dur:.8,r:T*2.4,color:D});fx.push({k:'burst',x:u.ux,y:u.uy-20,t:0,dur:.6,color:'#c9a0ff'});
+ darkBlast(u.ux,u.uy-24,40,260);u.cloak=3;u.kcd=5;shake=Math.max(shake,12);
+ await tween(u,{sq:1.12,lean:-.1,wa:-.6,lift:6},180);
+ setTimeout(()=>popup(u,'DEF +4','#c9a0ff'),250/SPD);setTimeout(()=>popup(u,'ATK +20%','#ff8a9a'),600/SPD);
+ await sleep(RM?100:900);dimT=0;await tween(u,{sq:1,lean:0,wa:0,lift:0},240);refresh();await sleep(RM?60:300);}
+async function darkForce(u){const V='#9a5cff',D='#3a1060',hit=kOpp(u).filter(o=>near8(o,u.x,u.y));
+ focus(u,null,1.4,3600);log(`${u.name} unleashes Dark Force!`,u.team);popup(u,'Dark Force','#e0c8ff',true);
+ AU.S('cutin',u.team);shout(u,'atk');dimT=RM?.3:.72;AU.S('darkPulse');
+ // dark energy gathers: eight orbs fall into his body while he crouches lower and lower
+ tween(u,{sq:.78,lean:0,wa:.6},700);
+ for(let i=0;i<8;i++){const a=i/8*Math.PI*2;fx.push({k:'orb',x0:u.ux+Math.cos(a)*T*1.9,y0:u.uy-20+Math.sin(a)*T*1.2,x1:u.ux,y1:u.uy-22,arc:10,t:0,dur:.4,color:V});
+  if(i%2===0)darkInhale(u.ux,u.uy-22,10,T*1.6);await sleep(RM?10:85);}
+ fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:1,r:T*1.5,color:V});
+ for(let i=0;i<3;i++){shake=Math.max(shake,3+i*2);fx.push({k:'burst',x:u.ux,y:u.uy-22,t:0,dur:.3,color:'#e0c8ff'});await sleep(RM?20:140);}
+ await sleep(RM?20:160);
+ // the burst: a violet flash, two shockwaves, spikes of darkness lancing out in every direction, the ground cracking
+ AU.S('darkForce');scrFlash=RM?0:.35;shake=Math.max(shake,18);
+ await tween(u,{sq:1.22,wa:-1,lift:10},110);
+ fx.push({k:'burst',x:u.ux,y:u.uy-20,t:0,dur:.7,color:'#c9a0ff'});fx.push({k:'crater',x:u.ux,y:u.uy+T*.3,t:0,dur:2.4,r:34});
+ fx.push({k:'wave',x:u.ux,y:u.uy+T*.34,t:0,dur:.6,r:T*1.9,color:V});fx.push({k:'wave',x:u.ux,y:u.uy+T*.34,t:-.12,dur:.75,r:T*2.6,color:D});
+ for(let i=0;i<8;i++){const a=i/8*Math.PI*2+Math.PI/8;fx.push({k:'streak',x0:u.ux,y0:u.uy-16,x1:u.ux+Math.cos(a)*T*1.7,y1:u.uy-16+Math.sin(a)*T*1.1,t:0,dur:.45,w:14,color:i%2?V:'#5a1ab0'});}
+ darkBlast(u.ux,u.uy-20,60,340);if(!RM)dust(u.ux,u.uy+T*.3,20);
+ for(const o of hit){const dx=Math.sign(o.x-u.x),dy=Math.sign(o.y-u.y);fx.push({k:'burst',x:o.ux,y:o.uy-12,t:0,dur:.5,color:V});
+  if(!RM)spark(o.ux,o.uy-12,14,'#c9a0ff',200);hurt(o,calc(u,o,.9)+rnd(0,1),false,u,dx,dy);await sleep(RM?10:70);}
+ u.fcd=3;await sleep(RM?100:700);dimT=0;await tween(u,{sq:1,wa:0,lift:0},240);refresh();await sleep(RM?60:300);}
 // Ninja: Teleport every other turn, either to flee to a healer when at half HP or less, or to strike a hero it cannot reach on foot
 async function ninjaAct(e,hs){
  if(e.tcd>0){e.tcd--;if(e.tcd>0)return false;}
@@ -2466,7 +2619,9 @@ async function enemyAct(e){
  if(e.lord&&await lordAct(e,hs))return;
  if(e.fireball&&await foxFireAct(e,hs))return;
  if(e.brute&&await bruteAct(e,hs))return;
+ if(e.kuro&&await kuroAct(e))return;
  if(e.ninja&&await ninjaAct(e,hs))return;
+ if((e.windArrow||e.windSpear)&&await windAct(e,hs))return;
  const M=reach(e);let best=null;
  for(const n of M.values()){if(!free(n.x,n.y,e))continue;
   for(const h of hs){const d=Math.abs(h.x-n.x)+Math.abs(h.y-n.y);const er=rngAt(e,n.x,n.y);if(d<er[0]||d>er[1])continue;
@@ -2623,7 +2778,14 @@ function draw(dt){
   if(u.gh&&u.gh.length){const ga=ctx.globalAlpha,keep={lean:u.lean,wa:u.wa,sq:u.sq,lift:u.lift};for(const g of u.gh)g.t+=dt;u.gh=u.gh.filter(g=>g.t<.22);
    for(const g of u.gh){ctx.globalAlpha=ga*.38*(1-g.t/.22);Object.assign(u,{lean:g.lean,wa:g.wa,sq:g.sq,lift:g.lift});ctx.save();ctx.translate(g.x,g.y);chibi(ctx,u,sc,time);ctx.restore();}
    Object.assign(u,keep);ctx.globalAlpha=ga;}
-  // taunt (Iron wall): a pulsing red aura behind him, a red ring at his feet, red light over him and rising red embers
+  // Dark Cloak (Kurogane): violet-black flames licking up around him, a dark halo, violet embers rising
+  if(u.cloak>0&&u.hp>0){const pa=.7+.3*Math.sin(time*6),cy2=y-28*sc;ctx.save();
+   const g=ctx.createRadialGradient(x,cy2,4,x,cy2,42*sc);g.addColorStop(0,'rgba(30,0,50,0)');g.addColorStop(.55,`rgba(60,10,110,${.6*pa})`);g.addColorStop(1,'rgba(20,0,40,0)');
+   ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,cy2,32*sc,46*sc,0,0,7);ctx.fill();
+   for(const lay of [0,1]){if(lay)ctx.globalCompositeOperation='lighter';for(let i=0;i<9;i++){const a=i/9*Math.PI*2+time*.9,fx0=x+Math.cos(a)*21*sc,fy0=y+Math.sin(a)*6*sc,h=(18+10*Math.sin(time*8+i*1.7))*sc;
+    ctx.fillStyle=lay?`rgba(150,80,255,${.42*pa})`:`rgba(40,5,70,${.38*pa})`;const w=(lay?6:8)*sc;ctx.beginPath();ctx.moveTo(fx0-w,fy0);ctx.quadraticCurveTo(fx0+Math.sin(time*5+i)*4*sc,fy0-h*(lay?2.4:2.7),fx0+w,fy0);ctx.fill();}}
+   ctx.restore();
+   if(!RM&&Math.random()<dt*16)parts.push({k:'soul',x:x+(Math.random()-.5)*38*sc,y:y-Math.random()*44*sc,vx:(Math.random()-.5)*10,vy:-30-Math.random()*30,g:0,life:0,max:.8+Math.random()*.5,size:2.5,col:Math.random()<.5?'#9a5cff':'#6a2acf'});}  // taunt (Iron wall): a pulsing red aura behind him, a red ring at his feet, red light over him and rising red embers
   const tau=u.taunt&&u.hp>0,pu=.65+.35*Math.sin(time*5),cy=y-26*sc;
   if(tau){const g=ctx.createRadialGradient(x,cy,4,x,cy,36*sc);g.addColorStop(0,`rgba(255,50,30,${.8*pu})`);g.addColorStop(1,'rgba(255,30,20,0)');ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,cy,28*sc,40*sc,0,0,7);ctx.fill();ctx.restore();
    ctx.strokeStyle=`rgba(255,50,30,${.6+.4*pu})`;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x,y,21*sc,7.5*sc,0,0,7);ctx.stroke();
@@ -2632,11 +2794,16 @@ function draw(dt){
   sprite(u,x,y-fl,sc);
   if(tau)ctx.restore();
   if(tau){const g=ctx.createRadialGradient(x,cy,2,x,cy,30*sc);g.addColorStop(0,`rgba(255,40,30,${.28*pu})`);g.addColorStop(1,'rgba(255,40,30,0)');ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,cy,22*sc,34*sc,0,0,7);ctx.fill();ctx.restore();}
-  u.hpS=u.hpS===undefined?u.hp:u.hpS+(u.hp-u.hpS)*Math.min(1,dt*3.5);
+  // Barrier (Ren): a faint lavender bubble with a slow shimmer
+  if(u.barrier>0&&u.hp>0){const pb=.55+.25*Math.sin(time*3+u.x);ctx.save();ctx.globalCompositeOperation='lighter';
+   const g=ctx.createRadialGradient(x,cy,8*sc,x,cy,30*sc);g.addColorStop(0,'rgba(201,182,255,0)');g.addColorStop(.8,`rgba(201,182,255,${.14*pb})`);g.addColorStop(1,`rgba(154,215,255,${.3*pb})`);
+   ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,cy,24*sc,32*sc,0,0,7);ctx.fill();
+   ctx.strokeStyle=`rgba(220,210,255,${.45*pb})`;ctx.lineWidth=1.2;ctx.beginPath();ctx.ellipse(x,cy,24*sc,32*sc,0,time*1.5,time*1.5+2.2);ctx.stroke();ctx.restore();}  u.hpS=u.hpS===undefined?u.hp:u.hpS+(u.hp-u.hpS)*Math.min(1,dt*3.5);
   if(u.hp>0){const ar=ART[u.art||u.id],by=y-fl-(ar?Math.max(62,ar.h*(ar.k||ART_K)+5):62)*sc;ctx.fillStyle='#1a1030';ctx.fillRect(x-15,by,30,5);ctx.fillStyle='#fff';ctx.fillRect(x-14,by+1,28*Math.max(0,u.hpS)/u.mhp,3);ctx.fillStyle=u.team==='hero'?'#6ee7a0':'#ff5a6e';ctx.fillRect(x-14,by+1,28*u.hp/u.mhp,3);
    if(u.team==='hero'&&partyDrive>=6&&!u.done&&phase==='player'){ctx.strokeStyle=`rgba(255,209,102,${.5+.4*Math.sin(time*5)})`;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y,20*sc,7*sc,0,0,7);ctx.stroke();}
    if(u.buff){ctx.fillStyle='#9ad7ff';ctx.beginPath();ctx.moveTo(x+18,by-2);ctx.lineTo(x+24,by-2);ctx.lineTo(x+24,by+3);ctx.lineTo(x+21,by+7);ctx.lineTo(x+18,by+3);ctx.closePath();ctx.fill();}
    if(u.slp||u.zz){ctx.save();ctx.font='700 12px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#1a1030';ctx.fillStyle='#c9b6ff';const zy=by+6-(RM?0:Math.abs(Math.sin(time*2))*3);ctx.strokeText('z',x-29,zy);ctx.fillText('z',x-29,zy);ctx.restore();}
+   if(u.barrier>0){ctx.fillStyle='#c9b6ff';ctx.strokeStyle='#3a2a6a';ctx.lineWidth=1;ctx.beginPath();for(let i=0;i<6;i++){const a=i/6*Math.PI*2;ctx.lineTo(x+29+Math.cos(a)*3.6,by+2.5+Math.sin(a)*3.6);}ctx.closePath();ctx.fill();ctx.stroke();}
    if(u.regen>0){ctx.fillStyle='#b8ff9a';ctx.strokeStyle='#2e6a2a';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x+21,by+2.5,3.6,2.2,-.6,0,7);ctx.fill();ctx.stroke();}
    if(u.psn){ctx.fillStyle='#8dff6a';ctx.strokeStyle='#1e4a1a';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x-21,by+2.5,3.4,0,7);ctx.fill();ctx.stroke();
     if(!RM&&Math.random()<dt*4)spark(x+(Math.random()-.5)*14,y-18-Math.random()*20,1,'#8dff6a',25,{g:-40});}}
@@ -2741,8 +2908,15 @@ function draw(dt){
    ctx.rotate(time*2);for(let i=0;i<6;i++){ctx.rotate(Math.PI/3);ctx.fillRect(R*.77,-2,R*.19,4);}
    for(const o of [0,Math.PI]){ctx.beginPath();for(let k=0;k<3;k++){const an=o+k*Math.PI*2/3;ctx.lineTo(Math.cos(an)*R*.7,Math.sin(an)*R*.7);}ctx.closePath();ctx.stroke();}
    ctx.restore();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;}
-  if(f.k==='arrow'||f.k==='orb'){const x=f.x0+(f.x1-f.x0)*p,y=f.y0+(f.y1-f.y0)*p-Math.sin(p*Math.PI)*f.arc;
+  if(f.k==='tspear'){const q=Math.min(1,p),x=f.x0+(f.x1-f.x0)*q,y=f.y0+(f.y1-f.y0)*q,ang=Math.atan2(f.y1-f.y0,f.x1-f.x0)+(f.back?Math.PI:0);
+   ctx.save();ctx.translate(x,y);ctx.rotate(ang);
+   ctx.globalCompositeOperation='lighter';ctx.fillStyle='rgba(159,240,200,.35)';ctx.beginPath();ctx.ellipse(-6,0,26,8,0,0,7);ctx.fill();ctx.globalCompositeOperation='source-over';
+   if(f.look){ctx.save();ctx.rotate(Math.PI/2);ctx.scale(1.3,1.3);ctx.translate(-12,37);weapon(ctx,f.look,0,0);ctx.restore();}else{ctx.strokeStyle='#2a1c14';ctx.lineWidth=3.4;line(ctx,-24,0,10,0);ctx.strokeStyle='#6b4a2e';ctx.lineWidth=2;line(ctx,-24,0,10,0);
+   ctx.fillStyle='#c94040';tri(ctx,-22,0,-30,-4,-28,0);tri(ctx,-22,0,-30,4,-28,0);
+   ctx.fillStyle='#e8eef7';ctx.strokeStyle='#4a5568';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(10,-3.5);ctx.lineTo(22,0);ctx.lineTo(10,3.5);ctx.closePath();ctx.fill();ctx.stroke();}
+   ctx.restore();if(!RM)parts.push({k:'spark',x,y,vx:(Math.random()-.5)*50,vy:(Math.random()-.5)*50,g:0,life:0,max:.3,size:2,col:'#b8ffd9'});}  if(f.k==='arrow'||f.k==='orb'){const x=f.x0+(f.x1-f.x0)*p,y=f.y0+(f.y1-f.y0)*p-Math.sin(p*Math.PI)*f.arc;
    if(f.k==='arrow'){const ang=Math.atan2((f.y1-f.y0)-Math.cos(p*Math.PI)*Math.PI*f.arc,f.x1-f.x0);ctx.save();ctx.translate(x,y);ctx.rotate(ang);
+    if(f.wind){ctx.globalCompositeOperation='lighter';ctx.fillStyle='rgba(159,240,200,.4)';ctx.beginPath();ctx.ellipse(-4,0,20,7,0,0,7);ctx.fill();ctx.strokeStyle='rgba(216,255,238,.8)';ctx.lineWidth=1.4;const sp=p*40;for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(-8-i*7,0,3,6,0,sp+i,sp+i+3.6);ctx.stroke();}ctx.globalCompositeOperation='source-over';if(!RM)parts.push({k:'spark',x,y,vx:(Math.random()-.5)*40,vy:(Math.random()-.5)*40,g:0,life:0,max:.3,size:2,col:'#b8ffd9'});}
     ctx.strokeStyle='rgba(255,243,196,.55)';ctx.lineWidth=2;line(ctx,-28,0,-6,0);ctx.strokeStyle='#5a3a22';line(ctx,-12,0,6,0);
     ctx.fillStyle='#e8eef7';tri(ctx,6,-3,6,3,11,0);ctx.fillStyle='#ff7eb6';tri(ctx,-12,0,-16,-3,-14,0);tri(ctx,-12,0,-16,3,-14,0);ctx.restore();}
    else{ctx.globalCompositeOperation='lighter';ctx.fillStyle=f.color;ctx.globalAlpha=.35;ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.fill();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();
@@ -2766,7 +2940,7 @@ function draw(dt){
   const s=RM?1:p.t<.1?.5+p.t/.1*.9:p.t<.2?1.4-(p.t-.1)/.1*.4:1;
   ctx.save();ctx.translate(p.x,yy);ctx.scale(s,s);
   if(p.label){ctx.font='700 13px "HomeVideo","DotGothic16",sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#1a1030';ctx.strokeText(p.label,0,-22);ctx.fillStyle='#ffd166';ctx.fillText(p.label,0,-22);}
-  ctx.font=`700 ${p.big?26:19}px "HomeVideo","DotGothic16",sans-serif`;ctx.lineWidth=4.5;ctx.strokeStyle='#1a1030';ctx.strokeText(p.text,0,0);ctx.fillStyle=p.color;ctx.fillText(p.text,0,0);ctx.restore();}
+  ctx.font=`700 ${p.sm?14:p.big?26:19}px "HomeVideo","DotGothic16",sans-serif`;ctx.lineWidth=p.sm?3.5:4.5;ctx.strokeStyle='#1a1030';ctx.strokeText(p.text,0,0);ctx.fillStyle=p.color;ctx.fillText(p.text,0,0);ctx.restore();}
  ctx.globalAlpha=1;
  if(mode==='target'&&act&&sel&&hover&&!busy)drawForecast();
  // ambient petals drift across the whole screen (screen space, so they cover the full window)
