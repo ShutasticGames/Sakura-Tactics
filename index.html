@@ -2024,7 +2024,7 @@ function c4Talk(u){const k=units.find(v=>v.id==='boss'&&v.hp>0);if(!k||u.guest||
 function tween(o,props,ms){return new Promise(res=>{const st=performance.now(),from={};for(const k in props)from[k]=o[k]===undefined?(k==='sq'||k==='br'?1:0):o[k];
  function step(n){const p=Math.min(1,Math.max(0,(n-st)*SPD/ms)),e=p<.5?2*p*p:1-((-2*p+2)**2)/2;for(const k in props)o[k]=from[k]+(props[k]-from[k])*e;p<1?requestAnimationFrame(step):res();}requestAnimationFrame(step);});}
 async function walk(u,x,y,M){const path=[];let k=x+','+y;while(k){const n=M.get(k);path.unshift(n);k=n.p;}
- for(const n of path.slice(1)){if(n.x!==u.x)u.face=n.x>u.x?1:-1;u.x=n.x;u.y=n.y;AU.S('step');u.hopAt=performance.now();await tween(u,{ux:n.x*T+T/2,uy:n.y*T+T/2},RM?30:110);if(!RM)dust(u.ux,u.uy+T*.34,3);}}
+ for(const n of path.slice(1)){if(n.x!==u.x)u.face=n.x>u.x?1:-1;u.x=n.x;u.y=n.y;AU.S('step');u.hopAt=performance.now();await tween(u,{ux:n.x*T+T/2,uy:n.y*T+T/2},RM?30:180);if(!RM)dust(u.ux,u.uy+T*.34,3);}}
 
 /* ---------- Combat feel: particles, camera, impacts ---------- */
 let parts=[],dim=0,dimT=0,scrFlash=0;
@@ -2769,7 +2769,7 @@ function draw(dt){
  for(const u of units.slice().sort((a,b)=>a.uy-b.uy)){
   if(u.hp<=0){u.fade-=dt*1.6;if(u.fade<=0)continue;}
   u.flash=Math.max(0,u.flash-dt);
-  const hp=u.hopAt?(now-u.hopAt)/110:2;u.hop=hp<1?Math.sin(hp*Math.PI)*4:0;u.br=RM?1:1+Math.sin(time*2.6+u.uid*10)*.018;
+  const hp=u.hopAt?(now-u.hopAt)*SPD/180:2;u.hop=hp<1?Math.sin(hp*Math.PI)*4:0;u.br=RM?1:1+Math.sin(time*2.6+u.uid*10)*.018;
   const sc=.9*(u.big||1),x=u.ux+u.ox,y=u.uy+u.oy+T*.34,fl=u.fly&&u.hp>0?6+(RM?0:Math.sin(time*3.2+u.uid*7)*2.5):u.hp>0&&onTree(u,u.x,u.y)?18:0,lf=u.lift+u.hop+fl;
   ctx.save();ctx.globalAlpha=(u.hp<=0?Math.max(0,u.fade):1)*(u.done&&phase==='player'?.55:1);
   const shs=Math.max(.5,1-lf/60);ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(x,y,15*sc*shs,5*sc*shs,0,0,7);ctx.fill();
