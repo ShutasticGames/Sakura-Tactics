@@ -1713,7 +1713,7 @@ const CHAPTERS={
 };
 
 let blizzard=0,trig4={};
-let gen=0,units=[],turn=0,phase='intro',mode='idle',sel=null,orig=null,R=null,hl=null,act=null,targets=[],inspect=null,active=null,busy=true,over=false,hover=null,cursor=null,ctrlMode=false,menuQuiet=false,menuLast=null,fx=[],pops=[],shake=0,time=0,di=0,typing=null;
+let gen=0,units=[],turn=0,phase='intro',mode='idle',sel=null,orig=null,R=null,hl=null,act=null,targets=[],inspect=null,active=null,busy=true,over=false,hover=null,cursor=null,mvPath=null,mvKey='',ctrlMode=false,menuQuiet=false,menuLast=null,fx=[],pops=[],shake=0,time=0,di=0,typing=null;
 
 const cv=$('#cv'),ctx=cv.getContext('2d'),DPR=Math.min(2,window.devicePixelRatio||1);
 // Full-screen view: the canvas fills the window and shows the map at a "cover" zoom that can pan.
@@ -2615,6 +2615,31 @@ function c4Talk(u){const k=units.find(v=>v.id==='boss'&&v.hp>0);if(!k||u.guest||
  else if(u.id==='kaito'&&!trig4.kaito){trig4.kaito=1;talk(k,'You hold a spear like your father did.',3400);log('Kurogane: "You hold a spear like your father did."','hero');}}
 function tween(o,props,ms){return new Promise(res=>{const st=performance.now(),from={};for(const k in props)from[k]=o[k]===undefined?(k==='sq'||k==='br'?1:0):o[k];
  function step(n){const p=Math.min(1,Math.max(0,(n-st)*SPD/ms)),e=p<.5?2*p*p:1-((-2*p+2)**2)/2;for(const k in props)o[k]=from[k]+(props[k]-from[k])*e;p<1?requestAnimationFrame(step):res();}requestAnimationFrame(step);});}
+// ===== Fire Emblem style move arrow =====
+// While a hero is selected, the route follows the cursor's trail (going back over it shortens it); if the trail would cost
+// more movement than the hero has, it snaps to the shortest route. The hero then walks exactly the route shown.
+function stepCost(u,x,y){return u.fly||onTree(u,x,y)?1:ter(x,y).c;}
+function mvUpdate(){if(mode!=='moveSel'||!sel||!R||!hover){if(mode!=='moveSel'){mvPath=null;mvKey='';}return;}
+ const k=hover.x+','+hover.y;if(k===mvKey&&mvPath)return;if(!R.has(k))return;mvKey=k;const start=sel.x+','+sel.y;
+ if(!mvPath||mvPath[0]!==start)mvPath=[start];
+ const i=mvPath.indexOf(k);if(i>=0){mvPath=mvPath.slice(0,i+1);return;}
+ const [lx,ly]=mvPath[mvPath.length-1].split(',').map(Number);
+ if(Math.abs(lx-hover.x)+Math.abs(ly-hover.y)===1){const o=unitAt(hover.x,hover.y);
+  const cost=mvPath.slice(1).reduce((s,q)=>{const [a,b]=q.split(',').map(Number);return s+stepCost(sel,a,b);},0)+stepCost(sel,hover.x,hover.y);
+  if(cost<=sel.mov-(blizzard>0?1:0)&&!(o&&o.team!==sel.team&&!sel.fly)){mvPath.push(k);return;}}
+ const P=[];let q=k;while(q){P.unshift(q);q=R.get(q).p;}mvPath=P;}
+function mvMap(){const M=new Map();mvPath.forEach((q,i)=>{const [x,y]=q.split(',').map(Number);M.set(q,{x,y,p:i?mvPath[i-1]:null});});return M;}
+function drawMvArrow(){if(mode!=='moveSel'||!sel||!mvPath||mvPath.length<2||!hover||mvKey!==hover.x+','+hover.y)return;
+ const pts=mvPath.map(q=>{const [x,y]=q.split(',').map(Number);return [x*T+T/2,y*T+T/2];}),n=pts.length,[ex,ey]=pts[n-1],[px,py]=pts[n-2],dx=Math.sign(ex-px),dy=Math.sign(ey-py);
+ const tail=[...pts.slice(0,-1),[ex-dx*T*.1,ey-dy*T*.1]];
+ const line=()=>{ctx.beginPath();ctx.moveTo(tail[0][0],tail[0][1]);for(let j=1;j<tail.length;j++)ctx.lineTo(tail[j][0],tail[j][1]);};
+ const head=()=>{const b=T*.1,w=T*.3,tip=T*.34;ctx.beginPath();ctx.moveTo(ex+dx*tip,ey+dy*tip);ctx.lineTo(ex-dx*b-dy*w,ey-dy*b+dx*w);ctx.lineTo(ex-dx*b+dy*w,ey-dy*b-dx*w);ctx.closePath();};
+ const pu=RM?1:.85+.15*Math.sin(time*5);
+ ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+ ctx.strokeStyle=ctx.fillStyle='rgba(14,36,86,.6)';ctx.lineWidth=T*.4;line();ctx.stroke();ctx.lineWidth=T*.12;head();ctx.stroke();ctx.fill(); // dark rim
+ ctx.strokeStyle=ctx.fillStyle=`rgba(96,206,255,${.92*pu})`;ctx.lineWidth=T*.28;line();ctx.stroke();ctx.lineWidth=T*.02;head();ctx.stroke();ctx.fill(); // bright body
+ ctx.strokeStyle='rgba(240,252,255,.9)';ctx.lineWidth=T*.08;line();ctx.stroke(); // white core
+ ctx.restore();}
 async function walk(u,x,y,M){const path=[];let k=x+','+y;while(k){const n=M.get(k);path.unshift(n);k=n.p;}
  for(const n of path.slice(1)){if(n.x!==u.x)u.face=n.x>u.x?1:-1;u.x=n.x;u.y=n.y;cam.px=n.x*T+T/2;cam.py=n.y*T+T/2;clampPan();cam.until=0;/* the camera follows the walker */AU.S('step');u.hopAt=performance.now();await tween(u,{ux:n.x*T+T/2,uy:n.y*T+T/2},RM?30:180);if(!RM)dust(u.ux,u.uy+T*.34,3);}}
 
@@ -2937,7 +2962,7 @@ function targetsFor(u,s){
  if(s.tgt==='line')return alive('foe').filter(v=>inR(v)&&(v.x===u.x||v.y===u.y));
  return alive(u.team).filter(v=>inR(v)&&(v.hp<v.mhp||v.psn));
 }
-function select(u,quiet){if(!quiet)AU.S('sel');ensureVisible(u);sel=u;orig={x:u.x,y:u.y};R=reach(u);hl=computeHL(u,R);mode='moveSel';inspect=null;act=null;targets=[];hideMenu();refresh();}
+function select(u,quiet){if(!quiet)AU.S('sel');ensureVisible(u);sel=u;orig={x:u.x,y:u.y};R=reach(u);hl=computeHL(u,R);mode='moveSel';mvPath=null;mvKey='';inspect=null;act=null;targets=[];hideMenu();refresh();}
 function deselect(){AU.S('cancel');sel=null;R=null;hl=null;mode='idle';act=null;targets=[];hideMenu();refresh();}
 function hideMenu(){const m=$('#menu');m.hidden=true;delete m.dataset.shown;menuLast=null;hideTip();}
 // keep the action menu beside the selected unit while the camera moves; stay clear of the top bar and the HUD
@@ -3424,7 +3449,7 @@ async function onTile(x,y){
  if(mode==='moveSel'){
   if(u&&u.team==='hero'&&u!==sel&&!u.done){select(u);return;}
   const n=R.get(x+','+y);
-  if(n&&free(x,y,sel)){busy=true;hl=null;if(n.x!==sel.x||n.y!==sel.y)await walk(sel,x,y,R);busy=false;mode='action';openMenu();return;}
+  if(n&&free(x,y,sel)){busy=true;hl=null;if(n.x!==sel.x||n.y!==sel.y)await walk(sel,x,y,mvPath&&mvPath[mvPath.length-1]===x+','+y?mvMap():R);busy=false;mode='action';openMenu();return;}
   deselect();return;
  }
  if(mode==='target'){
@@ -3636,6 +3661,7 @@ function draw(dt){
   if(line&&hv){const dx=Math.sign(hover.x-sel.x),dy=Math.sign(hover.y-sel.y);for(let k=1;k<=3;k++){const x=sel.x+dx*k,y=sel.y+dy*k;if(inb(x,y))fillT(x,y,'rgba(154,215,255,.55)');}}
   const p=.5+.5*Math.sin(time*8);ctx.lineWidth=3;ctx.strokeStyle=`rgba(255,255,255,${.4+.6*p})`;for(const t of targets)ctx.strokeRect(t.x*T+3,t.y*T+3,T-6,T-6);
  }
+ mvUpdate();drawMvArrow(); // move arrow from the selected hero to the cursor
  if(hover){ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=2;ctx.strokeRect(hover.x*T+2,hover.y*T+2,T-4,T-4);}
  if(cursor&&hover===cursor){const x0=cursor.x*T,y0=cursor.y*T,e=T*.3,o=-2-1.5*Math.sin(time*6);ctx.strokeStyle='#ffd27a';ctx.lineWidth=3;ctx.beginPath();for(const [cx,cy,sx,sy] of [[x0,y0,1,1],[x0+T,y0,-1,1],[x0,y0+T,1,-1],[x0+T,y0+T,-1,-1]]){const px=cx-sx*o,py=cy-sy*o;ctx.moveTo(px,py+sy*e);ctx.lineTo(px,py);ctx.lineTo(px+sx*e,py);}ctx.stroke();} // controller cursor
  dim+=(dimT-dim)*Math.min(1,dt*6);if(dim>.01){ctx.fillStyle=`rgba(8,4,20,${dim})`;ctx.fillRect(-W,-H,W*3,H*3);}
@@ -3958,7 +3984,7 @@ $('#menu').addEventListener('click',async e=>{
  if(a==='wait'){finish(u);return;}
  act=a==='atk'?{basic:true,rng:rngAt(u,u.x,u.y),tgt:'foe'}:a==='ult'?{...ULT[u.id],ult:true}:SK[b.dataset.s];
  if(act.tgt==='self'){await useSkill(u,act,u);return;}
- targets=targetsFor(u,act);mode='target';hideMenu();refresh();
+ targets=targetsFor(u,act);mode='target';hideMenu();refresh();autoTarget();
 });
 $('#roster').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy||phase!=='player'||!(mode==='idle'||mode==='moveSel'))return;const u=units.find(v=>v.id===b.dataset.id);if(u&&u.hp>0&&!u.done)select(u);});
 $('#endTurn').addEventListener('click',endTurn);
@@ -3999,6 +4025,13 @@ function curMove(dx,dy){if(!cursor){const u=sel||alive('hero').find(h=>!h.done)|
  else{const x=cursor.x+dx,y=cursor.y+dy;if(!inb(x,y))return;cursor={x,y};}
  hover=cursor;renderCard();camToCursor();}
 // controller mode: the camera keeps the cursor frame in the middle of the visible map (above the bottom HUD)
+// attacking or using a skill puts the cursor straight on the best target in range: a foe this hit can knock out, else the
+// foe left with the least HP; for heals, the most hurt ally. Enter/A confirms, L/R (Q/E) cycles, the mouse can still pick freely.
+function autoTarget(){if(!targets.length||!sel||!act)return;const u=sel;let t;
+ if(act.tgt==='ally')t=[...targets].sort((a,b)=>a.hp/a.mhp-b.hp/b.mhp)[0];
+ else{const sc=v=>{const r=forecast(u,v,act);return r&&!r.heal?[r.ko?0:1,v.hp-r.lo,dist(u,v)]:[1,v.hp,dist(u,v)];};
+  t=[...targets].sort((a,b)=>{const A=sc(a),B=sc(b);return A[0]-B[0]||A[1]-B[1]||A[2]-B[2];})[0];}
+ cursor={x:t.x,y:t.y};hover=cursor;camToCursor();renderCard();}
 function camToCursor(){if(!cursor)return;ctrlMode=true;const Z=view.z0*cam.z;panTo(cursor.x*T+T/2,cursor.y*T+T/2+view.bot/2/Z);}
 function curTo(u){cursor={x:u.x,y:u.y};hover=cursor;renderCard();camToCursor();}
 function cycle(d){let L;if(mode==='target'&&targets.length)L=targets;else L=alive('hero').filter(h=>!h.done&&!h.guest);if(!L.length)return;
