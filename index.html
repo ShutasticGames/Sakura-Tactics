@@ -630,6 +630,24 @@ html.pm #panel button:focus,html.pm #title button:focus,html.pm #result button:f
 .kb button{min-width:74px;padding:3px 10px;border:0;border-radius:5px;cursor:pointer;font:700 13px var(--px);letter-spacing:.06em;color:#fdf6e8;background:linear-gradient(180deg,#8c2a4d,#4a1028);box-shadow:0 0 0 2px #c9a45a,0 2px 0 #2c0b1c}
 .kb button.wait{color:#3a1424;background:linear-gradient(#f6e4aa,#d6b468);animation:kbBlink .8s ease-in-out infinite alternate}
 @keyframes kbBlink{from{filter:brightness(1)}to{filter:brightness(1.25)}}
+/* phones in landscape (short screens): a compact command bar so the map stays visible */
+@media (max-height:450px){
+ html:not(.pm) #app .side .c-ctl{width:112px;top:6px;right:6px}
+ html:not(.pm) #app .side .c-ctl .cb{gap:4px;padding:5px}
+ html:not(.pm) #app .side #turn b{font-size:12px}
+ html:not(.pm) #app .side #turn small{font-size:8px}
+ html:not(.pm) #app .side #endTurn{min-height:0;height:24px;padding:0 4px;font-size:10px;letter-spacing:.06em}
+ html:not(.pm) #app .side .btnrow{gap:3px}
+ html:not(.pm) #app .side .btnrow .ib{height:22px}
+ html:not(.pm) #app .side .btnrow .ib svg{width:14px;height:14px}
+ html:not(.pm) #pDrive{width:clamp(110px,26%,300px)}
+}
+/* phones in landscape: the game fills the whole screen (no 4:3 side bars) */
+html.phl{--bw:100vw;--bh:100vh}
+@supports (height:100dvh){html.phl{--bh:100dvh}}
+html.phl #app,html.phl #title,html.phl #result{box-shadow:none}
+/* PC (mouse or trackpad): a 16:9 game screen; tablets keep 4:3 and phones fill the screen (html.pm / html.phl win over this) */
+@media (pointer:fine){:root{--bw:min(100vw,177.7778vh);--bh:min(100vh,56.25vw)}}
 </style>
 </head>
 <body>
@@ -1713,7 +1731,7 @@ const CHAPTERS={
 };
 
 let blizzard=0,trig4={};
-let gen=0,units=[],turn=0,phase='intro',mode='idle',sel=null,orig=null,R=null,hl=null,act=null,targets=[],inspect=null,active=null,busy=true,over=false,hover=null,cursor=null,mvPath=null,mvKey='',ctrlMode=false,menuQuiet=false,menuLast=null,fx=[],pops=[],shake=0,time=0,di=0,typing=null;
+let gen=0,units=[],turn=0,phase='intro',mode='idle',sel=null,orig=null,R=null,hl=null,act=null,targets=[],inspect=null,active=null,busy=true,over=false,hover=null,cursor=null,mvPath=null,mvKey='',mvWalk=null,ctrlMode=false,menuQuiet=false,menuLast=null,fx=[],pops=[],shake=0,time=0,di=0,typing=null;
 
 const cv=$('#cv'),ctx=cv.getContext('2d'),DPR=Math.min(2,window.devicePixelRatio||1);
 // Full-screen view: the canvas fills the window and shows the map at a "cover" zoom that can pan.
@@ -2619,7 +2637,7 @@ function tween(o,props,ms){return new Promise(res=>{const st=performance.now(),f
 // While a hero is selected, the route follows the cursor's trail (going back over it shortens it); if the trail would cost
 // more movement than the hero has, it snaps to the shortest route. The hero then walks exactly the route shown.
 function stepCost(u,x,y){return u.fly||onTree(u,x,y)?1:ter(x,y).c;}
-function mvUpdate(){if(mode!=='moveSel'||!sel||!R||!hover){if(mode!=='moveSel'){mvPath=null;mvKey='';}return;}
+function mvUpdate(){if(mvWalk)return;if(mode!=='moveSel'||!sel||!R||!hover){if(mode!=='moveSel'){mvPath=null;mvKey='';}return;}
  const k=hover.x+','+hover.y;if(k===mvKey&&mvPath)return;if(!R.has(k))return;mvKey=k;const start=sel.x+','+sel.y;
  if(!mvPath||mvPath[0]!==start)mvPath=[start];
  const i=mvPath.indexOf(k);if(i>=0){mvPath=mvPath.slice(0,i+1);return;}
@@ -2629,16 +2647,30 @@ function mvUpdate(){if(mode!=='moveSel'||!sel||!R||!hover){if(mode!=='moveSel'){
   if(cost<=sel.mov-(blizzard>0?1:0)&&!(o&&o.team!==sel.team&&!sel.fly)){mvPath.push(k);return;}}
  const P=[];let q=k;while(q){P.unshift(q);q=R.get(q).p;}mvPath=P;}
 function mvMap(){const M=new Map();mvPath.forEach((q,i)=>{const [x,y]=q.split(',').map(Number);M.set(q,{x,y,p:i?mvPath[i-1]:null});});return M;}
-function drawMvArrow(){if(mode!=='moveSel'||!sel||!mvPath||mvPath.length<2||!hover||mvKey!==hover.x+','+hover.y)return;
- const pts=mvPath.map(q=>{const [x,y]=q.split(',').map(Number);return [x*T+T/2,y*T+T/2];}),n=pts.length,[ex,ey]=pts[n-1],[px,py]=pts[n-2],dx=Math.sign(ex-px),dy=Math.sign(ey-py);
- const tail=[...pts.slice(0,-1),[ex-dx*T*.1,ey-dy*T*.1]];
- const line=()=>{ctx.beginPath();ctx.moveTo(tail[0][0],tail[0][1]);for(let j=1;j<tail.length;j++)ctx.lineTo(tail[j][0],tail[j][1]);};
- const head=()=>{const b=T*.1,w=T*.3,tip=T*.34;ctx.beginPath();ctx.moveTo(ex+dx*tip,ey+dy*tip);ctx.lineTo(ex-dx*b-dy*w,ey-dy*b+dx*w);ctx.lineTo(ex-dx*b+dy*w,ey-dy*b-dx*w);ctx.closePath();};
- const pu=RM?1:.85+.15*Math.sin(time*5);
- ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
- ctx.strokeStyle=ctx.fillStyle='rgba(14,36,86,.6)';ctx.lineWidth=T*.4;line();ctx.stroke();ctx.lineWidth=T*.12;head();ctx.stroke();ctx.fill(); // dark rim
- ctx.strokeStyle=ctx.fillStyle=`rgba(96,206,255,${.92*pu})`;ctx.lineWidth=T*.28;line();ctx.stroke();ctx.lineWidth=T*.02;head();ctx.stroke();ctx.fill(); // bright body
- ctx.strokeStyle='rgba(240,252,255,.9)';ctx.lineWidth=T*.08;line();ctx.stroke(); // white core
+// the arrow is one soft blue band with a head; its tail fades out at the hero's end. While the hero walks, the arrow stays
+// and is eaten from behind: it always starts (faded) at the hero and runs to the destination, so it vanishes on arrival.
+const k2p=q=>{const [x,y]=q.split(',').map(Number);return [x*T+T/2,y*T+T/2];};
+function mvKeys(M,x,y){const P=[];let q=x+','+y;while(q){P.unshift(q);q=M.get(q).p;}return P;}
+function drawMvArrow(){let pts;
+ if(mvWalk){const u=mvWalk.u,i=mvWalk.path.indexOf(u.x+','+u.y);if(i<0)return;pts=[[u.ux,u.uy],...mvWalk.path.slice(i).map(k2p)];}
+ else{if(mode!=='moveSel'||!sel||busy||!mvPath||mvPath.length<2||!hover||mvKey!==hover.x+','+hover.y)return;pts=mvPath.map(k2p);}
+ pts=pts.filter((p,j)=>j===0||Math.hypot(p[0]-pts[j-1][0],p[1]-pts[j-1][1])>.5);
+ const n=pts.length;if(n<2)return;const [ex,ey]=pts[n-1],[px,py]=pts[n-2],sl=Math.hypot(ex-px,ey-py);
+ if(mvWalk&&n===2&&sl<T*.45)return; // the hero has almost arrived
+ const dx=(ex-px)/sl,dy=(ey-py)/sl,tip=T*.34,b=T*.1,w=T*.3;
+ const col='rgb(96,206,255)',W=T*.28;
+ ctx.save();ctx.lineJoin='round';
+ // body (all but the first leg) drawn solid, stopping where the head begins
+ const body=[...pts.slice(1,-1),[ex-dx*b,ey-dy*b]];
+ if(body.length>1){ctx.strokeStyle=col;ctx.lineWidth=W;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(body[0][0],body[0][1]);for(let j=1;j<body.length;j++)ctx.lineTo(body[j][0],body[j][1]);ctx.stroke();}
+ // first leg: fades in from the hero over about one tile
+ const [sx,sy]=pts[0],[tx,ty]=n===2?[ex-dx*b,ey-dy*b]:pts[1],fl=Math.hypot(tx-sx,ty-sy);
+ if(fl>.5){const L=Math.min(T*.9,fl),g=ctx.createLinearGradient(sx,sy,sx+(tx-sx)/fl*L,sy+(ty-sy)/fl*L);
+  g.addColorStop(0,'rgba(96,206,255,0)');g.addColorStop(1,col);ctx.strokeStyle=g;ctx.lineWidth=W;ctx.lineCap='butt';
+  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(tx,ty);ctx.stroke();
+  if(n>2){ctx.fillStyle=col;ctx.beginPath();ctx.arc(tx,ty,W/2,0,7);ctx.fill();}} // round the bend where the first leg meets the body
+ // head
+ ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(ex+dx*tip,ey+dy*tip);ctx.lineTo(ex-dx*b-dy*w,ey-dy*b+dx*w);ctx.lineTo(ex-dx*b+dy*w,ey-dy*b-dx*w);ctx.closePath();ctx.fill();
  ctx.restore();}
 async function walk(u,x,y,M){const path=[];let k=x+','+y;while(k){const n=M.get(k);path.unshift(n);k=n.p;}
  for(const n of path.slice(1)){if(n.x!==u.x)u.face=n.x>u.x?1:-1;u.x=n.x;u.y=n.y;cam.px=n.x*T+T/2;cam.py=n.y*T+T/2;clampPan();cam.until=0;/* the camera follows the walker */AU.S('step');u.hopAt=performance.now();await tween(u,{ux:n.x*T+T/2,uy:n.y*T+T/2},RM?30:180);if(!RM)dust(u.ux,u.uy+T*.34,3);}}
@@ -2978,7 +3010,7 @@ function openMenu(){
  let h=`<button data-a="atk"${atk.length?'':' disabled'}>Attack</button>`;
  for(const id of u.skills){const s=SK[id],ok=(s.drive?partyDrive>=s.drive&&!ultActive:u.mp>=s.mp)&&targetsFor(u,s).length>0;h+=`<button data-a="sk" data-s="${id}"${ok?'':' disabled'}>${s.name}<small>${s.drive?'1 Drive':s.mp+' MP'}</small></button>`;}
  const U=ULT[u.id];if(U){const ready=partyDrive>=6,ok=ready&&targetsFor(u,U).length>0;h+=`<button data-a="ult" class="ult"${ok?'':' disabled'}>${U.name}<small>${ready?'Ultimate':'Drive '+driveLv()+'/3'}</small></button>`;}
- h+='<button data-a="stat">Stats</button><button data-a="wait">Wait</button><button data-a="back">Back</button>';
+ h+='<button data-a="wait">Wait</button><button data-a="stat">Stats</button><button data-a="back">Back</button>';
  m.innerHTML=h;m.hidden=false;
  ensureVisible(u);placeMenu();
  const fb=m.querySelector('button:not(:disabled)');menuQuiet=true;if(fb)fb.focus({preventScroll:true});menuQuiet=false;menuLast=fb;if(!m.dataset.shown){m.dataset.shown=1;AU.S('menuOpen');}
@@ -3449,7 +3481,7 @@ async function onTile(x,y){
  if(mode==='moveSel'){
   if(u&&u.team==='hero'&&u!==sel&&!u.done){select(u);return;}
   const n=R.get(x+','+y);
-  if(n&&free(x,y,sel)){busy=true;hl=null;if(n.x!==sel.x||n.y!==sel.y)await walk(sel,x,y,mvPath&&mvPath[mvPath.length-1]===x+','+y?mvMap():R);busy=false;mode='action';openMenu();return;}
+  if(n&&free(x,y,sel)){busy=true;hl=null;if(n.x!==sel.x||n.y!==sel.y){const M2=mvPath&&mvPath[mvPath.length-1]===x+','+y?mvMap():R;mvWalk={u:sel,path:mvKeys(M2,x,y)};try{await walk(sel,x,y,M2);}finally{mvWalk=null;}}busy=false;mode='action';openMenu();return;}
   deselect();return;
  }
  if(mode==='target'){
@@ -4015,9 +4047,11 @@ $('#gZi').addEventListener('click',()=>zoomBy(1.25));$('#gZo').addEventListener(
 $('#mQuit').addEventListener('click',()=>$('#gQuit').click());
 // ===== Touch controller for portrait phones and tablets =====
 // html.pm is on when a phone or tablet is held upright (add #pad to the address to try it on a desktop)
-const PADQ=matchMedia('(orientation:portrait) and (pointer:coarse)');
+const PADQ=matchMedia('(orientation:portrait) and (pointer:coarse) and (min-width:600px)'); // tablets only: phones play in landscape (they see the rotate screen when upright)
 const padOn=()=>document.documentElement.classList.contains('pm');
-function setPM(){const on=PADQ.matches||/pad/.test(location.hash);document.documentElement.classList.toggle('pm',on);
+// phones held sideways fill the whole screen instead of the 4:3 frame (add #phone to the address to try it on a desktop)
+const PHQ=matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)');
+function setPM(){document.documentElement.classList.toggle('phl',PHQ.matches||/phone/.test(location.hash));const on=PADQ.matches||/pad/.test(location.hash);document.documentElement.classList.toggle('pm',on);
  const mini=$('#mini'),slot=$('#padMini'),home=$('#roster');if(on&&mini.parentNode!==slot)slot.appendChild(mini);else if(!on&&mini.parentNode===slot)home.before(mini);
  fitView();}
 // the D-pad moves a tile cursor on the map; the cursor is the same as the mouse hover tile
@@ -4094,7 +4128,7 @@ addEventListener('keydown',e=>{if(kbWait||e.ctrlKey||e.metaKey||e.altKey)return;
  const pan=!$('#panel').hidden,tit=!$('#title').hidden,res=!$('#result').hidden;if(!pan&&!tit&&!res)return;if(k===' '&&a==='A')return; // Space already presses the focused button
  e.preventDefault();e.stopImmediatePropagation();
  if(a==='A'){const fb=document.activeElement;if(fb&&fb.tagName==='BUTTON'&&!fb.disabled)fb.click();}else if(pan)$('#panel .pclose').click();},true);
-PADQ.addEventListener('change',setPM);addEventListener('hashchange',setPM);setPM();
+PADQ.addEventListener('change',setPM);PHQ.addEventListener('change',setPM);addEventListener('hashchange',setPM);setPM();
 
 
 $('#restart').addEventListener('click',()=>{clearInterval(typing);typing=null;init(true);});
@@ -4144,7 +4178,7 @@ syncSpd();
 
 // Mobile: fullscreen + landscape lock where the browser allows it (Android Chrome); touch wording.
 {const touch=matchMedia('(pointer:coarse)').matches,fsOK=document.fullscreenEnabled&&!!document.documentElement.requestFullscreen;
- const goFull=async()=>{try{await document.documentElement.requestFullscreen({navigationUI:'hide'});}catch(e){}};
+ const goFull=async()=>{try{await document.documentElement.requestFullscreen({navigationUI:'hide'});}catch(e){}if(Math.min(screen.width,screen.height)<600)try{await screen.orientation.lock('landscape');}catch(e){}}; // phones lock to landscape
  const rb=$('#rotFs'),fb=$('#bFull');
  if(touch&&fsOK){rb.hidden=false;fb.hidden=false;}
  rb.addEventListener('click',goFull);
