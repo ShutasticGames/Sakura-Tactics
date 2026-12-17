@@ -648,6 +648,62 @@ html.phl{--bw:100vw;--bh:100vh}
 html.phl #app,html.phl #title,html.phl #result{box-shadow:none}
 /* PC (mouse or trackpad): a 16:9 game screen; tablets keep 4:3 and phones fill the screen (html.pm / html.phl win over this) */
 @media (pointer:fine){:root{--bw:min(100vw,177.7778vh);--bh:min(100vh,56.25vw)}}
+/* no frame: the map runs to the edges of the game screen */
+.stage::after{display:none}
+.stage{clip-path:none}
+#app{padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#app,#title,#result{box-shadow:0 0 40px rgba(0,0,0,.6)}
+html.phl #app,html.phl #title,html.phl #result{box-shadow:none}
+/* Sakura Drive! banner */
+#pDrive svg{shape-rendering:auto}
+#pDrive .kb{fill:none;stroke:var(--brass,#c9a45a);stroke-width:2.5}
+#pDrive .kl1{fill:none;stroke:#ffd23f;stroke-width:4}
+#pDrive .kl2{fill:none;stroke:#ff6fa6;stroke-width:3}
+#pDrive .km{fill:#12030a;stroke:rgba(242,210,150,.55);stroke-width:1.5}
+#pDrive .kf{fill:url(#dkf)}
+#pDrive .ks{fill:url(#dkh)}
+#pDrive .kt{font:italic 900 28px "Arial Black","Segoe UI Black","Segoe UI",sans-serif;letter-spacing:.5px;fill:#fff;stroke:#1a0510;stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+#pDrive .kv{font:italic 900 19px "Arial Black","Segoe UI Black","Segoe UI",sans-serif;fill:#fff;stroke:#1a0510;stroke-width:4;paint-order:stroke;stroke-linejoin:round}
+#pDrive .kn{font:italic 900 74px "Arial Black","Segoe UI Black","Segoe UI",sans-serif;fill:#fff;stroke:#b0285e;stroke-width:7;paint-order:stroke;stroke-linejoin:round}
+#pDrive .sh{fill:rgba(255,255,255,.75);opacity:0}
+#pDrive.max .kn{fill:#ffe36a;stroke:#c2185b}
+#pDrive.max .kf{animation:kGlow .8s ease-in-out infinite}
+@keyframes kGlow{50%{filter:brightness(1.35)}}
+/* charging: a light sweeps across the gauge */
+#pDrive.chg .sh{animation:kSweep .6s ease-out}
+@keyframes kSweep{0%{opacity:.9;transform:translateX(0)}100%{opacity:0;transform:translateX(300px)}}
+/* bursting at level 3: the banner jolts and a pink-white shock ring blows out */
+#pDrive.burst{animation:kBurst .9s ease-out}
+@keyframes kBurst{0%{transform:scale(1)}12%{transform:scale(1.14);filter:brightness(2) drop-shadow(0 0 18px #ff8fb3)}40%{transform:scale(.97)}100%{transform:scale(1)}}
+#pDrive.burst::after{content:"";position:absolute;left:50%;top:50%;width:60%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) scale(.2);border:6px solid #fff;box-shadow:0 0 24px 8px #ff8fb3,inset 0 0 18px 6px #ffd1e0;animation:kRing .8s ease-out forwards;pointer-events:none}
+@keyframes kRing{0%{opacity:1;transform:translate(-50%,-50%) scale(.2)}100%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}
+@media (prefers-reduced-motion:reduce){#pDrive.chg .sh,#pDrive.burst,#pDrive.burst::after,#pDrive.max .kf{animation:none}}
+/* action menu and map panel: dark and see-through, like the bottom HUD cards */
+#app #menu.frame,#app .side .c-ctl.card{background:radial-gradient(120% 90% at 0 0,rgba(255,170,205,.08),transparent 60%),linear-gradient(180deg,rgba(38,12,26,.7),rgba(14,4,10,.7));box-shadow:inset 0 0 0 2px rgba(201,164,90,.85),inset 0 0 0 4px rgba(10,2,6,.7),inset 0 0 0 5px rgba(242,220,158,.25),0 8px 18px rgba(14,2,9,.35);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}
+#app #menu.frame{padding:7px}
+#app #menu button{color:#fdf6e8}
+#app #menu small{color:#d9c49a}
+#app #menu button.ult:not(:disabled){color:#ff9cc0}
+#app #menu button:disabled{color:#fdf6e8;opacity:.38}
+#app .side .c-ctl .cb{padding:10px}
+#app .side #turn{text-shadow:0 1px 0 #000}
+#app .side #turn b{color:#fdf6e8}
+#app .side #turn small{color:#d9c49a}
+/* Sakura Drive! gauge: one stepped stripe */
+#pDrive .km{fill:#12030a}
+#pDrive .ko{fill:none;stroke:#0b0206;stroke-width:3;stroke-linejoin:round}
+#pDrive .kh{fill:rgba(255,255,255,.45)}
+#pDrive .kl2{fill:none;stroke:#ff6fa6;stroke-width:3}
+/* dialogue: dark see-through box like the bottom HUD, brass-framed portrait, larger cream text */
+#app #dlg{align-items:flex-end;gap:0;padding:clamp(8px,calc(2*var(--vh)),18px) clamp(10px,calc(1.6*var(--vw)),22px);background:linear-gradient(transparent 55%,rgba(10,2,6,.45))}
+#app #dlgCv{width:clamp(96px,calc(24*var(--vh)),196px);margin-right:-10px;border:0;border-radius:6px;background:radial-gradient(120% 90% at 30% 20%,rgba(255,190,215,.22),rgba(38,12,26,.85) 70%);box-shadow:0 0 0 2px #c9a45a,0 0 0 4px rgba(10,2,6,.85),0 0 0 5px rgba(242,220,158,.35),0 8px 18px rgba(14,2,9,.45)}
+#app #dlg .box{flex:1;min-height:clamp(84px,calc(20*var(--vh)),170px);border:0;border-image:none;border-radius:6px;padding:clamp(20px,calc(3.6*var(--vh)),32px) clamp(18px,calc(2.6*var(--vw)),36px) clamp(14px,calc(2.6*var(--vh)),24px) clamp(26px,calc(3.4*var(--vw)),48px);
+ background:radial-gradient(120% 90% at 0 0,rgba(255,170,205,.08),transparent 60%),linear-gradient(180deg,rgba(38,12,26,.7),rgba(14,4,10,.7));box-shadow:inset 0 0 0 2px rgba(201,164,90,.85),inset 0 0 0 4px rgba(10,2,6,.7),inset 0 0 0 5px rgba(242,220,158,.25),0 8px 18px rgba(14,2,9,.35);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}
+#app #dlgName{top:0;left:clamp(26px,calc(3.4*var(--vw)),48px);transform:translateY(-55%);padding:3px 16px;border-radius:4px;clip-path:none;font:700 clamp(13px,calc(2.3*var(--vh)),18px) var(--px);letter-spacing:.12em;color:#2c0b1c;background:linear-gradient(#f2dc9e,#c9a45a);box-shadow:0 0 0 1px #2c0b1c,0 2px 6px rgba(0,0,0,.4)}
+#app #dlgText{font:400 clamp(15px,calc(3*var(--vh)),24px)/1.55 var(--jp);color:#fdf6e8;text-shadow:0 1px 0 rgba(0,0,0,.6)}
+#app #dlg .hint{right:14px;bottom:10px;border-top-color:#f2dc9e}
+/* keep the Sakura Drive banner out of conversations */
+#app:has(#dlg:not([hidden])) #pDrive{visibility:hidden}
 </style>
 </head>
 <body>
@@ -1165,13 +1221,18 @@ menuMove(){fm(now(),1245,3,.7,.045,.07);}, // highlight moves to another menu it
   gust(){const t=now();nz(t,.55,'bandpass',260,.38,sBus,2600,1.4);nz(t+.08,.7,'bandpass',2200,.16,sBus,420,3);},
   smash(){const t=now();sweep(t,'sine',95,30,.45,.85);nz(t,.45,'lowpass',900,.5,sBus,90);crunch(t,.12,.3);},
   // Drive: a soft tick per point, a bright rising chime when a segment fills, and a power-up when all three are full
-  driveTick(p){const t=now();fm(t,mf(79+p*2),2,.6,.12,.06);fm(t+.04,mf(86+p*2),2,.4,.1,.03);},
-  drive(l){const t=now(),b=72+l*5;[0,4,7,12].forEach((iv,i)=>fm(t+i*.055,mf(b+iv),2,1,.35,.09));sweep(t,'triangle',mf(b),mf(b+12),.22,.06);nz(t+.15,.35,'highpass',7000,.07,sBus);},
-  charged(){const t=now();
-   sweep(t,'sawtooth',110,880,.7,.07);sweep(t,'sine',220,1760,.7,.1);nz(t,.75,'bandpass',400,.22,sBus,6000,1.4);
-   for(let i=0;i<10;i++)fm(t+.05+i*.06,mf(72+i*2),2,.9,.18,.05);
-   [72,76,79,84,88].forEach(m=>stab(t+.72,m,1.3));[84,88,91,96].forEach((m,i)=>fm(t+.72+i*.03,mf(m),3,1.2,1.1,.07));
-   sweep(t+.72,'sine',90,38,.9,.55);nz(t+.72,1.2,'highpass',5000,.12,sBus);},
+  // charging: a rising energy whine, higher with every point
+  driveTick(p){const t=now();sweep(t,'sawtooth',mf(46+p*3),mf(60+p*3),.34,.03);sweep(t,'sine',mf(60+p*3),mf(80+p*3),.32,.07);
+   nz(t,.32,'bandpass',700+p*250,.07,sBus,3800+p*700,3);for(let i=0;i<4;i++)fm(t+.06+i*.05,mf(82+p*2+i*2),2,.5,.08,.022);},
+  // a level fills: the same charge, longer, ending on a bright chime
+  drive(l){const t=now(),b=72+l*5;sweep(t,'sawtooth',mf(48+l*4),mf(74+l*4),.4,.04);sweep(t,'sine',mf(62+l*4),mf(86+l*4),.38,.08);
+   nz(t,.4,'bandpass',900,.1,sBus,6500,3);[0,4,7,12].forEach((iv,i)=>fm(t+.36+i*.05,mf(b+iv),2,1,.35,.09));nz(t+.36,.3,'highpass',7000,.06,sBus);},
+  // level 3: a hard charge-up, then a burst (boom, sub drop, crash, chord and sparkles)
+  charged(){const t=now(),b=t+.62;
+   sweep(t,'sawtooth',90,900,.62,.06);sweep(t,'sine',180,1800,.62,.09);nz(t,.64,'bandpass',300,.2,sBus,7000,2);
+   for(let i=0;i<12;i++)fm(t+i*.045,mf(70+i*2),2,.9,.12,.04);
+   nz(b,1,'lowpass',1800,.55,sBus,110);sweep(b,'sine',150,30,.85,.6);sweep(b,'square',220,50,.25,.07);nz(b,1.4,'highpass',4200,.22,sBus);
+   [72,76,79,84,88].forEach(m=>stab(b+.02,m,1.3));for(let i=0;i<8;i++)fm(b+.12+i*.07,mf(96+(i%4)*3),3,1,.3,.03);},
   ult(){const t=now();nz(t,.6,'bandpass',300,.35,sBus,5000,1.5);[60,64,67,72,76].forEach(m=>stab(t+.1,m,1.2));for(let i=0;i<12;i++)fm(t+.1+i*.04,mf(84+i*2),2,.8,.3,.04);sweep(t+.1,'sine',80,40,1,.5);},
   roar(){const t=now();sweep(t,'sawtooth',110,60,.7,.25);sweep(t,'sawtooth',113,58,.7,.2);nz(t,.6,'lowpass',500,.3,sBus);},
   // Kurogane's dark skills: deep detuned drones, swelling low noise, minor-key FM tolls, crushing sub drops
@@ -1604,11 +1665,13 @@ const ULT={
 // One shared party Drive meter (6 points = 3 bars). +1 when a hero lands a hit, heals an ally, or takes a hit.
 let partyDrive=0,ultActive=false;
 const driveLv=()=>Math.floor(partyDrive/2);
+// replay a meter effect class (chg = light sweep while charging, burst = the level 3 blow-out)
+function driveFx(c,ms){const d=$('#pDrive');if(!d||RM)return;d.classList.remove(c);void d.offsetWidth;d.classList.add(c);clearTimeout(driveFx[c]);driveFx[c]=setTimeout(()=>d.classList.remove(c),ms);}
 function gainDrive(u){
  if(ultActive||partyDrive>=6)return;const before=driveLv();partyDrive++;const l=driveLv();
  const p=partyDrive;
- if(l>before)setTimeout(()=>{popup(u,l>=3?'Ultimate ready!':`Drive ${l}`,'#ffd166',l>=3);AU.S(l>=3?'charged':'drive',l);},250);
- else setTimeout(()=>AU.S('driveTick',p),250);
+ if(l>before)setTimeout(()=>{popup(u,l>=3?'Ultimate ready!':`Sakura Drive ${l}`,'#ffd166',l>=3);AU.S(l>=3?'charged':'drive',l);driveFx('chg',700);if(l>=3)setTimeout(()=>driveFx('burst',1000),620);},250);
+ else setTimeout(()=>{AU.S('driveTick',p);driveFx('chg',700);},250);
 }
 
 const STORY=[
@@ -3517,12 +3580,11 @@ function refresh(){
  for(const u of hs){const b=ro.querySelector(`[data-id="${u.id}"]`);if(!b)continue;const dn=u.done&&phase==='player';
   b.className=u.hp<=0?'ko':dn?'done':'';b.querySelector('i').style.width=u.hp/u.mhp*100+'%';b.querySelector('.bar').className='bar hp'+hpTone(u);
   const lab=`${u.name}: ${u.hp<=0?'down':u.hp+' of '+u.mhp+' HP'}${dn?', done':''}`;b.setAttribute('aria-label',lab);b.title=lab;}
- const dv=$('#pDrive'),lv=driveLv(),mx=partyDrive>=6;dv.className='drive'+(mx?' max':'');
- // three slanted segments in a black tag; each segment fills left to right (2 Drive points per segment)
- let seg='';
- for(let i=0;i<3;i++){const x0=20+i*90,fr=Math.max(0,Math.min(1,(partyDrive-i*2)/2)),P=(a,b)=>`${a+10},44 ${b+10},44 ${b},80 ${a},80`;
-  seg+=`<polygon class="gm" points="${P(x0,x0+82)}"/>`+(fr>0?`<polygon class="gf" points="${P(x0,x0+82*fr)}"/><polygon class="fc" points="${P(x0,x0+82*fr)}"/>`:'');}
- dv.innerHTML=`<svg viewBox="0 0 380 96" role="img" aria-label="Drive level ${lv} of 3${mx?', Ultimate ready':''}"><defs><linearGradient id="dg" x1="0" x2="1"><stop offset="0" stop-color="#ff8fb3"/><stop offset="1" stop-color="#ffd1e0"/></linearGradient><pattern id="ds" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="3" height="8" fill="rgba(255,255,255,.28)"/></pattern><linearGradient id="dpn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a2a4c"/><stop offset=".5" stop-color="#4a1028"/><stop offset="1" stop-color="#2c0b1c"/></linearGradient><linearGradient id="dmh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e4aa"/><stop offset=".55" stop-color="#d6b468"/><stop offset="1" stop-color="#a47c36"/></linearGradient><radialGradient id="dmd" cx=".5" cy=".4" r=".65"><stop offset="0" stop-color="${mx?'#fff4f8':'#fffaf1'}"/><stop offset="1" stop-color="${mx?'#f6c2d4':'#ecd9b4'}"/></radialGradient></defs><path class="pl" d="M14 2H378V82L364 94H2V14Z"/><path class="pl3" d="M17 7H373V80L362 89H7V17Z"/><path class="pl2" d="M12 11H140L132 40H12Z"/><text class="dt" x="20" y="34">DRIVE</text>${seg}<circle class="md" cx="337" cy="48" r="40"/><circle class="md2" cx="337" cy="48" r="34"/><g class="mc" transform="translate(337 50) scale(2.3)">${[0,72,144,216,288].map(a=>`<ellipse cy="-5" rx="3.3" ry="4.9" transform="rotate(${a})"/>`).join('')}</g><text class="dl" x="337" y="30" text-anchor="middle">LV</text><text class="dn" x="337" y="74" text-anchor="middle">${lv}</text></svg>`;
+ const dv=$('#pDrive'),lv=driveLv(),mx=partyDrive>=6;dv.className='drive'+(mx?' max':'')+['chg','burst'].filter(c=>dv.classList.contains(c)).map(c=>' '+c).join('');
+ // "Sakura Drive!" banner: a slanted dark plate, the title in bold italics, one stepped gauge stripe that fills
+ // left to right as Drive builds (6 points = full), and the level as a big italic number.
+ const G='M0 46H182L194 38H304L298 54H202L190 64H0Z',fx=Math.round(304*Math.min(1,partyDrive/6));
+ dv.innerHTML=`<svg viewBox="0 0 380 96" role="img" aria-label="Sakura Drive level ${lv} of 3${mx?', Ultimate ready':''}"><defs><linearGradient id="dkb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a1a3e"/><stop offset=".55" stop-color="#2e0919"/><stop offset="1" stop-color="#16040c"/></linearGradient><pattern id="dkp" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)"><rect width="5" height="12" fill="rgba(0,0,0,.26)"/></pattern><linearGradient id="dkf" x1="0" x2="304" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff38a"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff6fa6"/></linearGradient><clipPath id="dkc"><polygon points="22,2 378,2 358,94 2,94"/></clipPath><clipPath id="dkg"><path d="${G}"/></clipPath></defs><g clip-path="url(#dkc)"><rect width="380" height="96" fill="url(#dkb)"/><rect width="380" height="96" fill="url(#dkp)"/><path class="kl2" d="M-4 76H184L194 71H300"/><path class="km" d="${G}"/><g clip-path="url(#dkg)"><rect class="kf" x="0" y="30" width="${fx}" height="40"/><rect class="kh" x="0" y="38" width="${fx}" height="6"/><polygon class="sh" points="0,30 26,30 12,70 -14,70"/></g><path class="ko" d="${G}"/></g><polygon class="kb" points="22,2 378,2 358,94 2,94"/><text class="kt" x="30" y="33" transform="skewX(-14)">Sakura Drive!</text><text class="kv" x="303" y="86" transform="skewX(-14)">Lv.</text><text class="kn" x="356" y="88" text-anchor="middle" transform="skewX(-14)">${lv}</text></svg>`;
  {const ub=$('#gUndo');if(ub)ub.disabled=!(phase==='player'&&!busy&&sel&&(mode==='action'||mode==='target'||mode==='moveSel'));}
  {const pt=$('#padTurn');if(pt)pt.innerHTML=$('#turn').innerHTML;const pe=$('#padEnd');if(pe)pe.disabled=$('#endTurn').disabled;}
  renderCard();
@@ -3957,7 +4019,7 @@ function showLine(){
  let i=0;clearInterval(typing);$('#dlgText').textContent='';
  typing=setInterval(()=>{i++;$('#dlgText').textContent=txt.slice(0,i);if(i%3===0&&txt[i-1]!==' ')AU.S('blip');if(i>=txt.length){clearInterval(typing);typing=null;}},RM?1:22);
 }
-function advance(){
+function advance(){AU.S('sel'); // confirm sound on every click or key to move on
  if(typing){clearInterval(typing);typing=null;$('#dlgText').textContent=SCRIPT[di][1];return;}
  di++;if(di>=SCRIPT.length)closeStory();else showLine();
 }
