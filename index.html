@@ -1679,6 +1679,20 @@ class SoundManager{
  spearDash(){this.safe(t=>{this.noise(t,.06,.9,'highpass',2000,0,1,.001);this.noise(t,.3,.7,'bandpass',500,7000,2,.01);this.tone(t,2600,.3,.12,{type:'sawtooth',to:160});this.tone(t,110,.5,.5,{to:40});});}
  pierce(){this.safe(t=>{this.noise(t,.04,.6,'highpass',3000,0,1,.001);this.tone(t,320,.2,.45,{to:70});this.tone(t,1500,.12,.07,{type:'sawtooth',to:300});this.noise(t,.18,.3,'bandpass',2500,600,1.5,.002);});}
  superEffective(){this.safe(t=>{const lp=this.lowpass(3500);[0,4,7,12].forEach((s,i)=>this.tone(t+i*.05,880*2**(s/12),.28,.06,{type:'square',dest:lp}));this.bell(t+.2,1760,.6,.05);});}
+ // ---- Yui: shrine chimes, bow draw and release, sacred impacts ----
+ shrineChime(){this.safe(t=>{this.arp(t,[84,88,91,96,100],.07,.055,.9);this.bell(t,523.3,1.8,.05,[[1,1],[2,.4],[3,.2]]);this.noise(t,.9,.04,'highpass',7000,0,1,.2);});}
+ cleanse(){this.safe(t=>{this.tone(t,700,.35,.06,{type:'triangle',to:260});this.noise(t,.35,.08,'bandpass',900,300,2,.02);this.arp(t+.25,[91,96,100,103],.05,.05,.7);});}
+ blessing(){this.safe(t=>{this.noise(t,.5,.08,'highpass',5000,0,1,.35);this.arp(t,[79,83,86,91,95],.07,.045,.8);});}
+ bloom(){this.safe(t=>{[88,91,95,100].forEach(m=>this.bell(t,440*2**((m-69)/12),1.4,.04,[[1,1],[2,.3]]));this.tone(t,220,.3,.2,{to:110});this.noise(t,.4,.06,'highpass',6500,0,1,.01);});}
+ bowDraw(dur){this.safe(t=>{this.noise(t,dur,.18,'bandpass',350,900,7,dur*.8);this.tone(t,82,dur+.05,.08,{type:'triangle',to:104,glide:dur,att:dur*.6});this.tone(t,520,dur+.05,.025,{to:1040,glide:dur,att:dur*.7});
+  for(let i=0;i<4;i++)this.noise(t+dur*(.2+i*.2),.03,.08,'bandpass',1200+i*200,0,5,.002);});}
+ bowRelease(){this.safe(t=>{this.tone(t,196,.32,.35,{type:'triangle',to:165});this.tone(t,392,.18,.12,{to:330});this.noise(t,.02,.5,'highpass',2500,0,1,.001);this.noise(t+.01,.2,.4,'bandpass',1200,6000,1.8,.01);});}
+ sacredImpact(){this.safe(t=>{this.noise(t,.03,.6,'highpass',3000,0,1,.001);this.tone(t,190,.35,.6,{to:60});this.noise(t,.35,.35,'lowpass',1800,200,.7,.003);
+  this.bell(t,1046.5,1.4,.07,[[1,1],[2,.45],[3,.2]]);this.bell(t+.03,1568,1.1,.05,[[1,1],[2,.3]]);this.noise(t,.6,.05,'highpass',7000,0,1,.02);});}
+ sanctuary(){this.safe(t=>{this.bell(t,261.6,3.2,.12,[[1,1],[2.01,.5],[3,.25],[4.2,.12]]);const lp=this.lowpass(1600);
+  [349.2,440,523.3,659.3,784].forEach((f,i)=>this.tone(t+.1+i*.05,f,2.6,.035,{type:'triangle',att:.45,dest:lp}));this.arp(t+.45,[84,88,91,96,100,103],.06,.045,1);this.noise(t,1.6,.05,'highpass',6000,0,1,.6);});}
+ pillars(){this.safe(t=>{this.arp(t,[103,100,96,91,88,84],.04,.05,.8);this.tone(t,130.8,1.2,.18,{att:.05});this.noise(t,.8,.07,'highpass',6500,0,1,.05);});}
+ regenTick(){this.safe(t=>{this.arp(t,[91,95,98],.05,.04,.6);this.noise(t,.3,.03,'highpass',7000,0,1,.05);});}
 }
 const SM=new SoundManager(AU);
 const SK={
@@ -1726,10 +1740,17 @@ const SK={
    for(const f of alive('foe').filter(f=>Math.abs(f.x-cx)+Math.abs(f.y-cy)<=1))hurt(f,calc(u,f,1.3,'mag')+rnd(0,2),false,u);
    tween(u,{wa:0,lift:0,sq:1},250);await cwait(650);}},
  heal:{name:'Blossom heal',mp:3,rng:[0,2],tgt:'ally',desc:'Restore 8 + magic HP to an ally and cure poison.',
-  async run(u,t){focus(u,t,1.15,1500);fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:.8,r:28,color:'#7dffb0'});await tween(u,{lift:4,wa:-.5},200);
-   const v=Math.min(t.mhp-t.hp,u.mag+8);AU.S('heal');gainDrive(u);t.hp+=v;tween(u,{lift:0,wa:0},200);if(!RM)petalBurst(t.ux,t.uy,14);
-   fx.push({k:'circle',x:t.ux,y:t.uy+T*.32,t:0,dur:.8,r:28,color:'#7dffb0'});fx.push({k:'burst',x:t.ux,y:t.uy-8,t:0,dur:.6,color:'#7dffb0'});popup(t,'+'+v,'#7dffb0');log(`${t.name} recovers ${v} HP.`,'hero');
-   if(t.psn){t.psn=0;setTimeout(()=>popup(t,'Cured','#8dff6a'),220/SPD);log(`${t.name} is cured of poison.`,'hero');}refresh();await sleep(600);}},
+  // 1. a soft emerald-and-gold pillar of light shines down on the ally (350 ms) over a glowing rune ring
+  // 2. pink petals and green "+" sparkles swirl upward; poison wisps dissolve into gold sparkles; green +HP
+  async run(u,t){focus(u,t,1.15,cms(2000));fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:.8,r:28,color:'#7dffb0'});await cstep(u,{lift:4,wa:-.5},200);
+   SM.shrineChime();VFX.yRune(t.ux,t.uy+T*.32,T*.62,{dur:cms(1500)/1000});VFX.yPillar(t.ux,t.uy+T*.32,{dur:cms(1150)/1000,grow:cms(350)/1000});
+   await cwait(350);
+   const v=Math.min(t.mhp-t.hp,u.mag+8);gainDrive(u);t.hp+=v;tween(u,{lift:0,wa:0},200);
+   if(!RM)for(let i=0;i<14;i++)VFX.petal(t.ux+(Math.random()-.5)*30,t.uy+T*.2,{a:-Math.PI/2+(Math.random()-.5)*.9,s:40+Math.random()*50,g:-12,drag:.98,max:1.1+Math.random()*.6});
+   VFX.yPlus(t.ux,t.uy-8,12);VFX.twinkle(t.ux,t.uy-20,5,{col:'#ffd27a',s:50,up:40,size:7});
+   popup(t,'+'+v,'#7dffb0');log(`${t.name} recovers ${v} HP.`,'hero');
+   if(t.psn){t.psn=0;VFX.yWisp(t.ux,t.uy-16,14);SM.cleanse();setTimeout(()=>popup(t,'Cured','#8dff6a'),cms(300)/SPD);log(`${t.name} is cured of poison.`,'hero');}
+   refresh();await cwait(650);}},
  // Kaito: Lightning Strike. He points his spear at the sky and calls lightning down on a foe (voice: lightingstrike0)
  lstrike:{name:'Lightning Strike',mp:5,rng:[1,4],tgt:'foe',mult:1.8,type:'phys',voice:'lstrike',desc:'Points his spear at the sky and calls a lightning bolt down on a foe up to 4 tiles away for 1.8× damage; it arcs to every foe next to the target for 0.6×. Super effective against flying foes: double damage.',
   // 1. Kaito raises his spear (250 ms) while cyan-gold static crackles at the tip
@@ -1774,33 +1795,31 @@ const SK={
    log(`${u.name} raises a Barrier over ${al.map(h=>h.name).join(', ')}: 25% less damage for 3 turns.`,'hero');
    await cwait(RM?60:380);dimT=0;await cstep(u,{lift:0,wa:0,sq:1},220);refresh();await sleep(250);}}, // Yui: Sakura Blessing (Health Regen) costs 1 Drive level (2 Drive points) instead of MP; her voice: skill0
  regen:{name:'Sakura Blessing',mp:0,drive:2,rng:[0,3],tgt:'ally',desc:'Costs 1 Drive level. Blesses an ally with Health Regen: they recover 8 HP at the start of each of your next 3 turns.',
-  async run(u,t){focus(u,t,1.15,1800);fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:.9,r:30,color:'#ffb3cf'});await tween(u,{lift:5,wa:-.6},220);
-   if(t!==u)fx.push({k:'orb',x0:u.ux+u.face*10,y0:u.uy-30,x1:t.ux,y1:t.uy-20,arc:26,t:0,dur:.38,color:'#ffb3cf'}),await sleep(RM?0:360);
-   AU.S('heal');t.regen=3;tween(u,{lift:0,wa:0},200);
-   fx.push({k:'circle',x:t.ux,y:t.uy+T*.32,t:0,dur:1,r:32,color:'#ffb3cf'});fx.push({k:'wave',x:t.ux,y:t.uy+T*.32,t:0,dur:.8,r:44,color:'#ff9cc0'});fx.push({k:'burst',x:t.ux,y:t.uy-10,t:0,dur:.7,color:'#ffe4ee'});
-   if(!RM){petalBurst(t.ux,t.uy,12,'#ffb3cf');spark(t.ux,t.uy-10,14,'#ffe4ee',80,{g:-70});}
-   popup(t,'Health Regen','#ffd0e2',true);log(`${t.name} is blessed with Health Regen: 8 HP at the start of each of the next 3 turns.`,'hero');
-   refresh();await sleep(650);}},
+  // golden-pink light ribbons fly to the ally and wrap round them (400 ms), then bloom into a sakura crest above them
+  async run(u,t){focus(u,t,1.15,cms(2200));fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:.9,r:30,color:'#ffb3cf'});await cstep(u,{lift:5,wa:-.6},220);
+   SM.blessing();VFX.yRibbons(u.ux+u.face*10,u.uy-30,t,cms(400)/1000);await cwait(400);
+   t.regen=3;tween(u,{lift:0,wa:0},200);SM.bloom();VFX.yCrest(t.ux,t.uy-T*1.55);VFX.ring(t.ux,t.uy+T*.32,{r1:T*.9,w:4,dur:.5,col:'255,150,195'});
+   VFX.petalBurst(t.ux,t.uy-T*1.55,RM?4:12,90);VFX.twinkle(t.ux,t.uy-20,6,{col:'#ffd27a',s:50,up:30,size:7});
+   setTimeout(()=>popup(t,'Health Regen','#ffd0e2',true),cms(350)/SPD);log(`${t.name} is blessed with Health Regen: 8 HP at the start of each of the next 3 turns.`,'hero');
+   refresh();await cwait(650);}},
  // Yui: Sakura Arrow, a charged sacred shot (2x damage) with a dramatic wind-up; her voice: atk0 / atk1
  parrow:{name:'Sakura Arrow',mp:5,rng:[2,3],tgt:'foe',mult:2,type:'phys',voice:'atk',desc:'Charges a sacred arrow and fires it for 2× damage from 2–3 tiles. It cannot be countered.',
+  // 1. a 320 ms bow draw while pink-gold spirit energy spirals into the arrow tip
+  // 2. the glowing magenta-gold arrow flies to the target in 180 ms, trailing light and petals
+  // 3. impact: 85 ms hit-stop, a sakura-shaped shockwave, light shake, then the 2x damage
   async run(u,t){const dx=Math.sign(t.x-u.x),dy=Math.sign(t.y-u.y);if(dx){u.face=dx;t.face=-dx;}
-   focus(u,null,1.45,1500);dimT=RM?.3:.55;AU.S('charge');
-   const bx=()=>u.ux+u.face*14,by=()=>u.uy-24;
-   await tween(u,{lean:-.18,sq:.9,lift:4},260);
-   for(let i=0;i<3;i++){fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:.6,r:20+i*10,color:i===2?'#ffffff':'#ffe08a'});
-    if(!RM){for(let k=0;k<10;k++){const a=Math.random()*Math.PI*2,r=40+Math.random()*20;parts.push({k:'spark',x:bx()+Math.cos(a)*r,y:by()+Math.sin(a)*r,vx:-Math.cos(a)*r*3,vy:-Math.sin(a)*r*3,g:0,life:0,max:.3,size:2+Math.random()*1.5,col:k%2?'#ffe08a':'#ffb3cf'});}
-     petalBurst(u.ux,u.uy,5);}
-    AU.S('driveTick',i+2);await sleep(RM?40:230);}
-   fx.push({k:'burst',x:bx(),y:by(),t:0,dur:.5,color:'#fff3b0'});scrFlash=RM?0:.2;await sleep(RM?0:160);
-   focus(u,t,1.25,1600);AU.S('shot');AU.S('swordSwing');tween(u,{lean:.14,sq:1.05,lift:0},120);
-   fx.push({k:'streak',x0:bx(),y0:by(),x1:t.ux,y1:t.uy-16,t:0,dur:.42,w:10,color:'#ffe08a'});fx.push({k:'streak',x0:bx(),y0:by(),x1:t.ux,y1:t.uy-16,t:-.03,dur:.42,w:3.5,color:'#ffffff'});
-   fx.push({k:'arrow',x0:bx(),y0:by(),x1:t.ux,y1:t.uy-16,arc:4,t:0,dur:.16});await sleep(RM?60:170);
-   AU.S('meteorHit');shake=13;scrFlash=RM?0:.32;
-   fx.push({k:'impact',x:t.ux,y:t.uy-14,t:0,dur:.35,r:54,rot:Math.random(),color:'#ffe08a'});fx.push({k:'wave',x:t.ux,y:t.uy+T*.32,t:0,dur:.6,r:64,color:'#ffe08a'});fx.push({k:'wave',x:t.ux,y:t.uy+T*.32,t:-.1,dur:.7,r:84,color:'#ffb3cf'});
-   fx.push({k:'burst',x:t.ux,y:t.uy-14,t:0,dur:.6,color:'#fff3b0'});
-   if(!RM){spark(t.ux,t.uy-14,30,'#ffe08a',300,{dir:Math.atan2(dy,dx||u.face),spread:1.4});petalBurst(t.ux,t.uy,22);}
+   focus(u,null,1.45,cms(1500));dimT=RM?.3:.5;
+   const bx=()=>u.ux+u.ox+u.face*14,by=()=>u.uy+u.oy-(u.lift||0)-24;
+   SM.bowDraw(cms(320)/1000);VFX.yGather(bx,by,cms(440)/1000);
+   await cstep(u,{lean:-.18,sq:.9,lift:4},320);await cwait(120);
+   focus(u,t,1.25,cms(1600));SM.bowRelease();tween(u,{lean:.14,sq:1.05,lift:0},120);
+   VFX.yArrow(bx(),by(),t.ux,t.uy-16,cms(180)/1000);await cwait(180);
+   SM.sacredImpact();VFX.yBloom(t.ux,t.uy+T*.32);VFX.flash(.22,'255,220,240');VFX.shake(7,.3);VFX.glint(t.ux,t.uy-16,{size:34,col:'255,225,240'});
+   VFX.ring(t.ux,t.uy+T*.32,{r1:T*1.2,w:4,dur:.5,col:'255,200,90'});VFX.petalBurst(t.ux,t.uy-14,RM?8:24,200);
+   if(!RM)spark(t.ux,t.uy-14,20,'#ffd27a',260,{dir:Math.atan2(dy,dx||u.face),spread:1.4});
+   await VFX.hitStop(cms(85));
    hurt(t,calc(u,t,2,'phys')+rnd(0,1),false,u,dx||u.face,dy);
-   await sleep(RM?100:520);dimT=0;await tween(u,{lean:0,sq:1,lift:0},200);refresh();await sleep(250);}},
+   await cwait(520);dimT=0;await cstep(u,{lean:0,sq:1,lift:0},200);refresh();await sleep(250);}},
 };
 // Ultimates: unlocked at Drive level 3 (6 hits landed), cost no MP, reset the Drive meter. Heroes only.
 const ULT={
@@ -1818,7 +1837,7 @@ const ULT={
    const n=Math.max(1,tiles.length),TX=dx*T*(n+.45),TY=dy*T*(n+.45),ex=u.ux+TX,ey=u.uy+TY;focus(u,{ux:ex,uy:ey},1.2,cms(4200));
    VFX.night(.45,'10,15,30',false);const rn=VFX.runes(tiles);SM.spearCharge(cms(600)/1000);VFX.swirl(u,cms(600)/1000);
    await cstep(u,{ox:-dx*10,oy:-dy*10,lean:-.25,wa:.9,sq:.86,lift:0},350);if(!RM){spark(u.ux,u.uy-20,14,CY,160);spark(u.ux,u.uy-20,6,YL,120);}await cwait(250);
-   SM.spearDash();VFX.beam(u.ux,u.uy-16,ex,ey-16,cms(450)/1000+.15);
+   SM.spearDash();VFX.spearBeam(u.ux,u.uy-16,ex,ey-16,cms(450)/1000+.15);
    u.dash=true;for(let i=1;i<=4;i++){VFX.ghost(u,'#7fe8ff',.55,.45);await cstep(u,{ox:TX*i/4,oy:TY*i/4,lean:.32,wa:1.35,sq:1.08},30);}u.dash=false;
    VFX.flash(.35,'200,240,255');VFX.shake(12,.4);rn.end();
    await VFX.hitStop(cms(90));
@@ -1872,10 +1891,17 @@ const ULT={
    // 5. fade back to daylight
    VFX.night(0);await cwait(RM?0:350);}},
  yui:{name:'Sakura Sanctuary',rng:[0,0],tgt:'self',desc:'Heal every ally 15 + magic HP and grant +3 defence until your next turn.',
-  async run(u){fx.push({k:'circle',x:u.ux,y:u.uy+T*.32,t:0,dur:1.2,r:44,color:'#7dffb0'});await tween(u,{lift:6,sq:1.06,wa:-.6},260);AU.S('heal');
-   for(const h of alive('hero'))if(!RM)petalBurst(h.ux,h.uy,14);tween(u,{lift:0,sq:1,wa:0},260);
-   for(const h of alive('hero')){const v=Math.min(h.mhp-h.hp,u.mag+15);h.hp+=v;h.buff=Math.max(h.buff,3);fx.push({k:'burst',x:h.ux,y:h.uy-8,t:0,dur:.7,color:'#7dffb0'});popup(h,'+'+v,'#7dffb0');}
-   log('Sakura Sanctuary heals the whole party.','hero');refresh();await sleep(900);}},
+  // 1. a warm sakura-gold glow tints the field (450 ms), a great shrine rune circle turns and blossoms rain across the map
+  // 2. golden-emerald pillars drop on every ally at once: green +HP on everyone, and a golden-pink ward ring while +3 DEF lasts
+  async run(u){const hs=alive('hero');focus(u,null,1.05,cms(3800));
+   VFX.night(.24,'255,196,165',false);SM.sanctuary();const ru=VFX.yRune(u.ux,u.uy+T*.32,T*2.6,{dur:1e9,big:1,col:'255,120,175'});
+   await cstep(u,{lift:6,sq:1.06,wa:-.6},260);VFX.yRain(60);await cwait(450);
+   SM.pillars();for(const h of hs)VFX.yPillar(h.ux,h.uy+T*.32,{dur:cms(1300)/1000,grow:cms(250)/1000,w:34,col:'90,225,140',col2:'255,215,100'});
+   await cwait(250);
+   for(const h of hs){const v=Math.min(h.mhp-h.hp,u.mag+15);h.hp+=v;h.buff=Math.max(h.buff,3);h.sanct=1;popup(h,'+'+v,'#7dffb0');
+    VFX.yPlus(h.ux,h.uy-8,8);VFX.ring(h.ux,h.uy+T*.32,{r1:T*.8,w:4,dur:.5,col:'255,200,100'});}
+   tween(u,{lift:0,sq:1,wa:0},260);log('Sakura Sanctuary heals the whole party.','hero');refresh();
+   await cwait(900);ru.end();VFX.night(0);await cwait(300);}},
 };
 // One shared party Drive meter (6 points = 3 bars). +1 when a hero lands a hit, heals an ally, or takes a hit.
 let partyDrive=0,ultActive=false;
@@ -3197,7 +3223,7 @@ Object.assign(VFX,{kG:[],kO:[],
  bolt(x0,y0,x1,y1,o={}){this.kO.push({k:'bt',x0,y0,x1,y1,t:0,dur:.35,w:6,seg:12,j:0,fork:0,col:'95,235,255',...o});},
  runes(tiles){const f={k:'rn',tiles,t:0,dur:1e9,end(){if(this.dur>this.t+.35)this.dur=this.t+.35;}};this.kG.push(f);return f;},
  swirl(u,dur){this.kO.push({k:'sw',u,t:0,dur});},
- beam(x0,y0,x1,y1,dur=.45){this.kO.push({k:'kb',x0,y0,x1,y1,t:0,dur});},
+ spearBeam(x0,y0,x1,y1,dur=.45){this.kO.push({k:'kb',x0,y0,x1,y1,t:0,dur});},
  kUnder(c,dt){for(const f of this.kG)f.t+=dt;this.kG=this.kG.filter(f=>f.t<f.dur);
   c.save();c.lineJoin='round';c.lineCap='round';
   for(const f of this.kG){
@@ -3242,6 +3268,79 @@ Object.assign(VFX,{kG:[],kO:[],
  VFX.drawUnder=function(c,dt){du.call(this,c,dt);this.kUnder(c,dt);};
  VFX.drawOver=function(c,dt){this.kOver(c,dt);dov.call(this,c,dt);};
  VFX.clear=function(){cl.call(this);this.kG=[];this.kO=[];};}
+// ---- Yui's shrine VFX (Blossom Heal, Sakura Blessing, Sakura Arrow, Sakura Sanctuary) ----
+// Ground layer: shrine rune rings and the sakura-shaped shockwave. Over layer: light pillars, light ribbons, the sakura crest,
+// the sacred arrow and its gathering energy; particles: green "+" sparkles and poison wisps that turn into gold.
+// Every name here starts with "y" so it can never replace another hero's effect.
+Object.assign(VFX,{yG:[],yO:[],yP:[],
+ yPillar(x,y,o={}){this.yO.push({k:'pl',x,y,t:0,dur:.9,grow:.35,w:32,h:T*4,col:'110,240,160',col2:'255,220,120',...o});},
+ yRune(x,y,r,o={}){const f={k:'ru',x,y,r,t:0,dur:1.2,spin:1,...o,end(){if(this.dur>this.t+.5)this.dur=this.t+.5;}};this.yG.push(f);return f;},
+ yRibbons(x0,y0,u,go=.4){this.yO.push({k:'rb',x0,y0,u,t:0,dur:go+.35,go});},
+ yCrest(x,y){this.yO.push({k:'cr',x,y,t:0,dur:.9});},
+ yArrow(x0,y0,x1,y1,go){this.yO.push({k:'ar',x0,y0,x1,y1,t:0,go,dur:go+.5});},
+ yBloom(x,y,r=T*1.6){this.yG.push({k:'bl',x,y,r,t:0,dur:.6});},
+ yGather(fx,fy,dur){this.yO.push({k:'ga',fx,fy,t:0,dur});},
+ yPlus(x,y,n,o={}){if(RM)n=Math.ceil(n/3);for(let i=0;i<n;i++)this.yP.push({k:'+',x:x+(Math.random()-.5)*(o.jx||28),y:y+(Math.random()-.5)*(o.jy||10),vx:(Math.random()-.5)*20,vy:-(30+Math.random()*50),t:0,dur:.9+Math.random()*.5,s:3+Math.random()*2.5,col:o.col||'70,225,120'});},
+ yWisp(x,y,n){for(let i=0;i<n;i++)this.yP.push({k:'w',x:x+(Math.random()-.5)*26,y:y-Math.random()*30,vx:(Math.random()-.5)*16,vy:-(15+Math.random()*25),t:0,dur:1.1+Math.random()*.5,s:5+Math.random()*4,ph:Math.random()*7});},
+ yRain(n){if(RM)n=Math.ceil(n/3);for(let i=0;i<n;i++)this.petal(Math.random()*W,Math.random()*H*.9-20,{a:Math.PI/2,s:8+Math.random()*14,vx:12+Math.random()*16,g:5,drag:.996,max:1.6+Math.random()*1.4,size:3+Math.random()*2.2,col:Math.random()<.2?'#ffe08a':undefined});},
+ ySakura(c,R,s){c.beginPath();for(let i=0;i<=150;i++){const th=i/150*Math.PI*2,rr=R*(s+(1-s)*Math.abs(Math.cos(th*2.5)));c.lineTo(Math.cos(th)*rr,Math.sin(th)*rr);}c.closePath();},
+ yUnder(c,dt){for(const f of this.yG)f.t+=dt;this.yG=this.yG.filter(f=>f.t<f.dur);
+  c.save();c.lineCap='round';c.lineJoin='round';
+  for(const f of this.yG){
+   if(f.k==='ru'){const p=Math.min(1,f.t/.35),e=1-(1-p)**3,a=p*Math.max(0,Math.min(1,(f.dur-f.t)/.5)),R=f.r*(.6+.4*e),col=f.col||'60,200,120',rot=f.t*.9*f.spin;
+    c.save();c.translate(f.x,f.y);c.scale(1,.45);c.shadowColor=`rgb(${col})`;c.shadowBlur=RM?0:10;
+    const g=c.createRadialGradient(0,0,0,0,0,R);g.addColorStop(0,`rgba(${col},${.25*a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.arc(0,0,R,0,7);c.fill();
+    c.strokeStyle=`rgba(${col},${.95*a})`;c.lineWidth=f.big?3.6:2.6;c.beginPath();c.arc(0,0,R,0,7);c.stroke();
+    c.strokeStyle=`rgba(255,200,80,${.95*a})`;c.lineWidth=1.8;c.beginPath();c.arc(0,0,R*.86,0,7);c.stroke();
+    c.save();c.rotate(rot);c.fillStyle=`rgba(255,210,110,${a})`;const nt=f.big?24:12;for(let i=0;i<nt;i++){c.save();c.rotate(i/nt*Math.PI*2);c.fillRect(R*.88,-1.3,i%2?R*.05:R*.09,2.6);c.restore();}c.restore();
+    c.save();c.rotate(-rot*.7);c.strokeStyle=`rgba(255,110,170,${.9*a})`;c.lineWidth=f.big?2.6:1.8;this.ySakura(c,R*.7,.55);c.stroke();c.restore(); // a turning five-petal sakura
+    if(f.big){c.save();c.rotate(rot*1.3);c.strokeStyle=`rgba(255,200,80,${.8*a})`;c.lineWidth=1.8;for(const o of [0,Math.PI]){c.beginPath();for(let i=0;i<=3;i++){const an=o-Math.PI/2+i*Math.PI*2/3;c.lineTo(Math.cos(an)*R*.45,Math.sin(an)*R*.45);}c.stroke();}c.restore();}
+    c.restore();}
+   else if(f.k==='bl'){const p=f.t/f.dur,e=1-(1-p)**3,R=f.r*(.2+.8*e),a=1-p; // the sakura-shaped shockwave
+    c.save();c.translate(f.x,f.y);c.scale(1,.5);c.rotate(p*.6);
+    this.ySakura(c,R,.6);c.fillStyle=`rgba(255,150,200,${.2*a})`;c.fill();c.strokeStyle=`rgba(255,70,160,${.95*a})`;c.lineWidth=5*a+1;c.stroke();c.strokeStyle=`rgba(255,255,255,${.8*a})`;c.lineWidth=1.4;c.stroke();
+    this.ySakura(c,R*.7,.6);c.strokeStyle=`rgba(255,200,80,${.95*a})`;c.lineWidth=2.4;c.stroke();c.restore();}}
+  c.restore();},
+ yOver(c,dt){for(const f of this.yO)f.t+=dt;this.yO=this.yO.filter(f=>f.t<f.dur);
+  for(const p of this.yP){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.97;p.vy*=.985;}this.yP=this.yP.filter(p=>p.t<p.dur);if(this.yP.length>300)this.yP.splice(0,this.yP.length-300);
+  c.save();c.lineCap='round';c.lineJoin='round';
+  for(const f of this.yO){
+   if(f.k==='pl'){const dn=Math.min(1,f.t/f.grow),a=Math.max(0,Math.min(1,(f.dur-f.t)/.35)),top=f.y-f.h,bot=top+f.h*dn,w=f.w*(.85+.15*Math.sin(f.t*12)); // a pillar of light shining down
+    const g=c.createLinearGradient(f.x-w,0,f.x+w,0);g.addColorStop(0,`rgba(${f.col},0)`);g.addColorStop(.25,`rgba(${f.col},${.5*a})`);g.addColorStop(.5,`rgba(${f.col2},${.75*a})`);g.addColorStop(.75,`rgba(${f.col},${.5*a})`);g.addColorStop(1,`rgba(${f.col},0)`);
+    c.fillStyle=g;c.fillRect(f.x-w,top,w*2,bot-top);
+    c.save();c.globalCompositeOperation='lighter';c.fillStyle=`rgba(255,250,220,${.4*a})`;c.fillRect(f.x-w*.08,top,w*.16,bot-top);
+    if(dn>=1){const rg=c.createRadialGradient(f.x,f.y,0,f.x,f.y,w*1.8);rg.addColorStop(0,`rgba(${f.col2},${.5*a})`);rg.addColorStop(1,`rgba(${f.col},0)`);c.fillStyle=rg;c.beginPath();c.ellipse(f.x,f.y,w*1.8,w*.7,0,0,7);c.fill();}c.restore();
+    if(!RM&&dn<1&&Math.random()<.5)this.yPlus(f.x,bot,1,{jx:w,jy:4});}
+   else if(f.k==='rb'){const u=f.u,tx=u.ux,ty=u.uy-18,p=Math.min(1,f.t/f.go),a=f.t<f.go?1:Math.max(0,1-(f.t-f.go)/(f.dur-f.go)),L=Math.hypot(tx-f.x0,ty-f.y0)||1; // golden-pink ribbons wrapping the ally
+    const pt=(s,i)=>{if(s<.5){const q=s/.5,o=Math.sin(q*Math.PI)*22*(i-1);return [f.x0+(tx-f.x0)*q-(ty-f.y0)/L*o,f.y0+(ty-f.y0)*q-Math.sin(q*Math.PI)*28+(tx-f.x0)/L*o];}
+     const q=(s-.5)/.5,an=i*2.094+q*Math.PI*3.2,r=20-q*4;return [tx+Math.cos(an)*r,ty+16-q*34+Math.sin(an)*r*.38];};
+    for(let i=0;i<3;i++){const s0=Math.max(0,p-.45),N=18;c.strokeStyle=i===1?`rgba(255,200,80,${.95*a})`:`rgba(255,110,175,${.9*a})`;
+     for(let k=0;k<N;k++){const A=pt(s0+(p-s0)*k/N,i),B=pt(s0+(p-s0)*(k+1)/N,i);c.lineWidth=1+4*(k/N);c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.stroke();}
+     const h=pt(p,i);c.fillStyle=`rgba(255,250,235,${a})`;c.beginPath();c.arc(h[0],h[1],2.6,0,7);c.fill();}}
+   else if(f.k==='cr'){const p=f.t/f.dur,s=p<.25?(p/.25)*1.15:p<.4?1.15-(p-.25)/.15*.15:1,a=p<.7?1:1-(p-.7)/.3,R=17*s; // the sakura crest
+    c.save();c.translate(f.x,f.y-p*8);c.rotate(p*.8);c.globalAlpha=a;c.shadowColor='#ff8fc0';c.shadowBlur=RM?0:12;
+    for(let i=0;i<5;i++){c.save();c.rotate(i*Math.PI*2/5);c.fillStyle='#ffb3d1';c.strokeStyle='#f0b040';c.lineWidth=1.4;c.beginPath();c.moveTo(0,0);
+     c.bezierCurveTo(R*.55,-R*.3,R*.6,-R*.9,R*.18,-R*1.05);c.lineTo(0,-R*.85);c.lineTo(-R*.18,-R*1.05);c.bezierCurveTo(-R*.6,-R*.9,-R*.55,-R*.3,0,0);c.fill();c.stroke();c.restore();}
+    c.fillStyle='#ffd25a';c.beginPath();c.arc(0,0,R*.22,0,7);c.fill();c.restore();}
+   else if(f.k==='ar'){const p=Math.min(1,f.t/f.go),a=f.t<f.go?1:Math.max(0,1-(f.t-f.go)/(f.dur-f.go)),x=f.x0+(f.x1-f.x0)*p,y=f.y0+(f.y1-f.y0)*p,an=Math.atan2(f.y1-f.y0,f.x1-f.x0); // the sacred arrow
+    const g=c.createLinearGradient(f.x0,f.y0,x+.01,y);g.addColorStop(0,'rgba(255,60,170,0)');g.addColorStop(.6,`rgba(255,60,170,${.6*a})`);g.addColorStop(1,`rgba(255,195,70,${a})`);
+    c.strokeStyle=g;c.lineWidth=9;c.beginPath();c.moveTo(f.x0,f.y0);c.lineTo(x,y);c.stroke();
+    c.save();c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(255,245,230,${a})`;c.lineWidth=2.4;c.beginPath();c.moveTo(f.x0+(x-f.x0)*.3,f.y0+(y-f.y0)*.3);c.lineTo(x,y);c.stroke();c.restore();
+    if(p<1){c.save();c.translate(x,y);c.rotate(an);c.shadowColor='#ff3fa8';c.shadowBlur=RM?0:14;c.fillStyle='#fff3d6';c.beginPath();c.moveTo(13,0);c.lineTo(-4,-6.5);c.lineTo(-1,0);c.lineTo(-4,6.5);c.closePath();c.fill();
+     c.strokeStyle='#ff3fa8';c.lineWidth=1.6;c.stroke();c.restore();if(!RM)for(let k=0;k<2;k++)this.petal(x,y,{s:20+Math.random()*30,g:8,max:.8+Math.random()*.5,size:3});}}
+   else if(f.k==='ga'){const x=f.fx(),y=f.fy(),p=Math.min(1,f.t/f.dur),a=Math.min(1,f.t/.08); // pink-gold energy spiralling into the arrow tip
+    for(let i=0;i<16;i++){const ph=(f.t*2.4+i/16)%1,r=44*(1-ph),an=i*2.4+ph*5;c.fillStyle=i%2?`rgba(255,195,70,${a*ph})`:`rgba(255,80,175,${a*ph})`;c.beginPath();c.arc(x+Math.cos(an)*r,y+Math.sin(an)*r*.7,1.2+ph*2.2,0,7);c.fill();}
+    c.save();c.globalCompositeOperation='lighter';const R=8+p*14,rg=c.createRadialGradient(x,y,0,x,y,R);rg.addColorStop(0,'rgba(255,240,220,.95)');rg.addColorStop(.4,`rgba(255,90,180,${.5+.3*p})`);rg.addColorStop(1,'rgba(255,90,180,0)');c.fillStyle=rg;c.beginPath();c.arc(x,y,R,0,7);c.fill();c.restore();}}
+  for(const p of this.yP){const k=p.t/p.dur,a=Math.max(0,k<.15?k/.15:1-(k-.15)/.85);
+   if(p.k==='+'){c.fillStyle=`rgba(${p.col},${a})`;c.fillRect(p.x-p.s,p.y-p.s*.3,p.s*2,p.s*.6);c.fillRect(p.x-p.s*.3,p.y-p.s,p.s*.6,p.s*2);c.fillStyle=`rgba(255,255,255,${a*.9})`;c.fillRect(p.x-p.s*.15,p.y-p.s*.15,p.s*.3,p.s*.3);}
+   else{const m=Math.min(1,k*1.6),r=Math.round(150+105*m),g=Math.round(70+140*m),b=Math.round(220-150*m),s=p.s*(1-.45*m),px=p.x+Math.sin(p.t*5+p.ph)*4,rg=c.createRadialGradient(px,p.y,0,px,p.y,s); // purple wisp -> gold sparkle
+    rg.addColorStop(0,`rgba(${r},${g},${b},${a})`);rg.addColorStop(1,`rgba(${r},${g},${b},0)`);c.fillStyle=rg;c.beginPath();c.arc(px,p.y,s,0,7);c.fill();}}
+  c.restore();}
+});
+{const du=VFX.drawUnder,dov=VFX.drawOver,cl=VFX.clear;
+ VFX.drawUnder=function(c,dt){du.call(this,c,dt);this.yUnder(c,dt);};
+ VFX.drawOver=function(c,dt){this.yOver(c,dt);dov.call(this,c,dt);};
+ VFX.clear=function(){cl.call(this);this.yG=[];this.yO=[];this.yP=[];};}
 // ---- Akari's skill animations (damage is applied by the hit callbacks passed in) ----
 // Both are choreographed beat by beat: Akari dashes beside the foe and holds a draw stance with a glint (anticipation),
 // strikes from alternating sides one beat apart with a hit-stop on every impact, then holds her landing pose while petals
@@ -3471,7 +3570,7 @@ async function end(win){
 }
 async function startPlayer(){
  turn++;phase='player';busy=true;active=null;
- for(const u of alive('hero')){u.done=!!u.guest;u.buff=0;u.taunt=0;u.zz=0;u.mp=Math.min(u.mmp,u.mp+2);}
+ for(const u of alive('hero')){u.done=!!u.guest;u.buff=0;u.taunt=0;u.sanct=0;u.zz=0;u.mp=Math.min(u.mmp,u.mp+2);}
  panToGroup(alive('hero').filter(u=>!u.done));
  const g=gen;refresh();AU.play(CH===4?'battle4':CH===3?'battle3':CH===2?'battle2':'battle');await banner(`Player phase · turn ${turn}`,'hero');
  // poison ticks at the start of the player phase: 3 HP (never below 1), then counts down
@@ -3482,7 +3581,7 @@ async function startPlayer(){
   refresh();await sleep(700);}
  // Sakura Blessing: regenerating heroes recover 8 HP at the start of the turn
  const rgs=alive('hero').filter(u=>u.regen>0);
- if(rgs.length&&g===gen){AU.S('heal');for(const u of rgs){const v=Math.min(8,u.mhp-u.hp);u.regen--;
+ if(rgs.length&&g===gen){SM.regenTick();for(const u of rgs){const v=Math.min(8,u.mhp-u.hp);u.regen--;VFX.twinkle(u.ux,u.uy-22,6,{col:'#ffd27a',s:40,up:30,size:6});VFX.ring(u.ux,u.uy+T*.32,{r1:T*.7,w:3,dur:.45,col:'255,150,195'});
    if(v>0){u.hp+=v;popup(u,'+'+v,'#b8ff9a',false,'Regen');log(`${u.name} regenerates ${v} HP.`,'hero');}
    if(!RM)spark(u.ux,u.uy-20,8,'#b8ff9a',60,{g:-60});if(!u.regen)log(`${u.name}'s regeneration fades.`,'hero');}
   refresh();await sleep(600);}
@@ -4168,9 +4267,16 @@ function draw(dt){
    ctx.strokeStyle=`rgba(90,145,225,${.65+.3*pu})`;ctx.lineWidth=3.6;ctx.stroke();ctx.strokeStyle=`rgba(235,245,255,${.5*pu})`;ctx.lineWidth=1;ctx.stroke();
    ctx.fillStyle='rgba(255,205,90,.9)';for(let i=0;i<8;i++){const an=Math.PI/8+i*Math.PI/4+rot;ctx.beginPath();ctx.arc(Math.cos(an)*24*sc,Math.sin(an)*24*sc,2.2,0,7);ctx.fill();}
    ctx.strokeStyle=`rgba(230,50,35,${.25+.25*pu})`;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(0,0,(30+4*pu)*sc,0,7);ctx.stroke();ctx.restore();}
+  // Sakura Sanctuary ward (while its +3 DEF lasts): a golden-pink ring at the unit's feet with four small turning gold stars
+  if(u.sanct&&u.hp>0){const pw=.7+.3*Math.sin(time*2.6+u.x);ctx.save();ctx.strokeStyle=`rgba(255,190,90,${.85*pw})`;ctx.lineWidth=2.4;ctx.beginPath();ctx.ellipse(x,y,23*sc,8.5*sc,0,0,7);ctx.stroke();
+   ctx.strokeStyle=`rgba(255,120,180,${.8*pw})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(x,y,18*sc,6.5*sc,0,0,7);ctx.stroke();
+   ctx.fillStyle=`rgba(255,215,120,${pw})`;for(let i=0;i<4;i++){const a=(RM?0:time*.8)+i*Math.PI/2;VFX.star4(ctx,x+Math.cos(a)*23*sc,y+Math.sin(a)*8.5*sc,3.2*sc,.35);ctx.fill();}ctx.restore();}
   if(tau){ctx.save();ctx.shadowColor=`rgba(140,190,255,${.55+.2*pu})`;ctx.shadowBlur=8+4*pu;}
   sprite(u,x,y-fl,sc);
   if(tau)ctx.restore();
+  // Sakura Blessing (Health Regen): three tiny pink-and-gold petals orbiting the unit
+  if(u.regen>0&&u.hp>0){ctx.save();for(let i=0;i<3;i++){const a=(RM?0:time*1.5)+i*Math.PI*2/3,px=x+Math.cos(a)*19*sc,py=y-30*sc+Math.sin(a)*7*sc;
+    ctx.globalAlpha=Math.sin(a)<0?.55:1;ctx.shadowColor=i===1?'#ffb020':'#ff4f9a';ctx.shadowBlur=RM?0:6;ctx.fillStyle=i===1?'#ffcf5a':'#ff8fbd';VFX.petalShape(ctx,px,py,5.4*sc,a+time,time*2);}ctx.restore();}
   // Barrier (Ren): a faint translucent hexagon aura with three small gold stars orbiting the unit
   if(u.barrier>0&&u.hp>0){const pb=.6+.25*Math.sin(time*3+u.x),hr=23*sc;ctx.save();
    ctx.beginPath();for(let i=0;i<6;i++){const a=i/6*Math.PI*2-Math.PI/2;ctx.lineTo(x+Math.cos(a)*hr,cy+Math.sin(a)*hr*1.35);}ctx.closePath();
